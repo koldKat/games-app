@@ -42,7 +42,7 @@ window.fetch = async (target, options = {}) => {
   if (['/katalog', '/signal', '/forum'].includes(url.pathname)) return nativeFetch(`/fixtures${url.pathname}.html`);
   if (url.pathname === '/cover-showcase.json') return reply({ covers: [] });
   if (!url.pathname.startsWith('/api/')) return nativeFetch(target, options);
-  if (url.pathname === '/api/crew') return reply({members:[user,{id:18,username:'CrewMate',badges:['sidekick']}],incoming:crewIncoming,outgoing:[]});
+  if (url.pathname === '/api/crew') return reply({crews:[{id:1,name:'Test Crew',members:[user,{id:18,username:'CrewMate',badges:['sidekick']}]}],incoming:crewIncoming,outgoing:[]});
   if (url.pathname === '/api/config') return reply({ version: 'test-version' });
   if (url.pathname === '/api/auth/me') return reply(signedIn ? { user, preferences: {}, progress } : { error: 'Unauthorized' }, signedIn ? 200 : 401);
   if (url.pathname === '/api/login') { signedIn = true; return reply({ user, preferences: {}, progress }); }
@@ -66,7 +66,9 @@ window.fetch = async (target, options = {}) => {
   if (url.pathname === '/api/showcase/covers') return reply({ covers: [] });
   if (url.pathname === '/api/activity') return reply(activityPayload);
   if (url.pathname === '/api/progression') return reply(progress);
-  if (url.pathname === '/api/titles/autocomplete') return reply({ existing: [], catalogue: [], suggestions: [] });
+  if (url.pathname === '/api/titles/autocomplete') return reply({
+    existing: [], catalogue: [], suggestions: url.searchParams.get('q') === 'Hover test' ? ['Hover test one', 'Hover test two'] : [],
+  });
   if (url.pathname === '/api/ping') return reply({ threads: [], unread: 0 });
   if (url.pathname === '/api/preferences') return reply({});
   if (url.pathname.includes('/status')) return reply({ configured: false, missing: 0, job: null });
@@ -201,6 +203,37 @@ try {
   check(card.dataset.id === '2', 'Platform selection changes selected record');
   card.querySelector('[data-action="edit"]').click();
   check(document.querySelector('#game-dialog').open && document.querySelector('#game-id').value === '2', 'Selected platform opens in editor');
+  const gameEditor = document.querySelector('#game-dialog');
+  check(getComputedStyle(gameEditor, '::backdrop').backdropFilter === 'none', 'Game editor does not blur the entire background');
+  const ratingPicker = gameEditor.querySelector('#game-rating-picker');
+  const star = ratingPicker.querySelector('[data-rating-star="3"]');
+  const bounds = star.getBoundingClientRect();
+  const moveRating = () => star.dispatchEvent(new PointerEvent('pointermove', { bubbles:true, clientX:bounds.right - 1 }));
+  moveRating();
+  check(ratingPicker.dataset.rating === '3' && ratingPicker.classList.contains('previewing'), 'Moving across the rating previews the selected value');
+  const ratingChanges = new MutationObserver(() => {});
+  ratingChanges.observe(ratingPicker, {attributes:true, childList:true, subtree:true});
+  for (let step = 0; step < 40; step++) moveRating();
+  check(ratingChanges.takeRecords().length === 0, 'Staying on the same half-star causes no DOM updates');
+  ratingChanges.disconnect();
+  const title = gameEditor.querySelector('#game-title');
+  const suggestions = gameEditor.querySelector('#title-suggestions');
+  title.value = 'Hover test';
+  title.dispatchEvent(new Event('input'));
+  await waitFor(() => suggestions.children.length === 2, 'Title suggestions load');
+  const [first, second] = suggestions.children;
+  first.dispatchEvent(new PointerEvent('pointermove', {bubbles:true}));
+  check(first.getAttribute('aria-selected') === 'true', 'Pointer highlights the title suggestion');
+  const suggestionChanges = new MutationObserver(() => {});
+  suggestionChanges.observe(suggestions, {attributes:true, subtree:true});
+  for (let step = 0; step < 40; step++) first.dispatchEvent(new PointerEvent('pointermove', {bubbles:true}));
+  check(suggestionChanges.takeRecords().length === 0, 'Staying on the same suggestion causes no DOM updates');
+  suggestionChanges.disconnect();
+  title.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowDown', bubbles:true, cancelable:true}));
+  check(second.getAttribute('aria-selected') === 'true' && first.getAttribute('aria-selected') === 'false',
+    'Keyboard navigation still switches the active suggestion');
+
+
   document.querySelector('[data-close]').click();
   const crewButton=document.querySelector('#crew-button'),libraryButton=document.querySelector('.library-button');
   check(crewButton.getBoundingClientRect().height===libraryButton.getBoundingClientRect().height,'Crew matches header button height');

@@ -759,6 +759,9 @@ dialog {
   overflow: hidden;
   overscroll-behavior: contain;
 }
+#game-dialog::backdrop {
+  backdrop-filter: none;
+}
 html:has(dialog[open]) {
   overflow: hidden;
   scrollbar-gutter: stable;

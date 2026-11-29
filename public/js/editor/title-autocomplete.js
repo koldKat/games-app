@@ -43,19 +43,28 @@ export function createTitleAutocomplete({
     close(); existingMatches = []; updateWarning();
   }
 
-  function highlight(index) {
+  function highlight(index, keyboard = false) {
     if (!suggestions.length) return;
-    activeSuggestion = (index + suggestions.length) % suggestions.length;
-    const options = [...suggestionBox.querySelectorAll('[role="option"]')];
-    options.forEach((option, optionIndex) => {
-      const active = optionIndex === activeSuggestion;
-      option.classList.toggle('active', active); option.setAttribute('aria-selected', String(active));
-    });
-    const active = options[activeSuggestion];
+    const next = (index + suggestions.length) % suggestions.length;
+    if (next === activeSuggestion) return;
+    const options = suggestionBox.children;
+    const previous = options[activeSuggestion];
+    if (previous) {
+      previous.classList.remove('active');
+      previous.setAttribute('aria-selected', 'false');
+    }
+    activeSuggestion = next;
+    const active = options[next];
+    active.classList.add('active');
+    active.setAttribute('aria-selected', 'true');
     input.setAttribute('aria-activedescendant', active.id);
-    if (active.offsetTop < suggestionBox.scrollTop) suggestionBox.scrollTop = active.offsetTop;
-    else if (active.offsetTop + active.offsetHeight > suggestionBox.scrollTop + suggestionBox.clientHeight) {
-      suggestionBox.scrollTop = active.offsetTop + active.offsetHeight - suggestionBox.clientHeight;
+    if (!keyboard) return;
+    const top = active.offsetTop;
+    const bottom = top + active.offsetHeight;
+    const scrollTop = suggestionBox.scrollTop;
+    if (top < scrollTop) suggestionBox.scrollTop = top;
+    else if (bottom > scrollTop + suggestionBox.clientHeight) {
+      suggestionBox.scrollTop = bottom - suggestionBox.clientHeight;
     }
   }
 
@@ -115,8 +124,8 @@ export function createTitleAutocomplete({
   customPlatformInput.addEventListener('input', updateWarning);
   input.addEventListener('keydown', event => {
     if (suggestionBox.hidden || !suggestions.length) return;
-    if (event.key === 'ArrowDown') { event.preventDefault(); highlight(activeSuggestion + 1); }
-    else if (event.key === 'ArrowUp') { event.preventDefault(); highlight(activeSuggestion < 0 ? suggestions.length - 1 : activeSuggestion - 1); }
+    if (event.key === 'ArrowDown') { event.preventDefault(); highlight(activeSuggestion + 1, true); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); highlight(activeSuggestion < 0 ? suggestions.length - 1 : activeSuggestion - 1, true); }
     else if (event.key === 'Enter') { event.preventDefault(); choose(activeSuggestion >= 0 ? activeSuggestion : 0); }
     else if (event.key === 'Escape') { event.preventDefault(); close(); }
   });

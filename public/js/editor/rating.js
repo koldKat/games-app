@@ -9,9 +9,11 @@ function ratingValue(value) {
 
 function paintRating(value, preview = false) {
   const rating = ratingValue(value);
+  const next = rating == null ? '' : String(rating);
+  if (ratingPicker.dataset.rating === next && ratingPicker.classList.contains('previewing') === preview) return;
   const label = rating == null ? 'Not rated' : `${rating.toFixed(1)} / 5`;
   ratingPicker.classList.toggle('previewing', preview);
-  ratingPicker.dataset.rating = rating == null ? '' : String(rating);
+  ratingPicker.dataset.rating = next;
   ratingPicker.setAttribute('aria-label', `${preview ? 'Rating preview' : 'Your rating'}: ${label}`);
   $('#game-rating-label').textContent = label;
   $$('#game-rating-picker .rating-star').forEach(star => {
