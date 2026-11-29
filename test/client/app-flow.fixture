@@ -302,7 +302,18 @@ try {
     check(!feedHost.querySelector('.activity-newspaper-announcements')?.textContent.includes('Earlier fixture'),'Earlier announcement leaves featured area');
     check(feedHost.querySelector('.activity-column--katalog')?.textContent.includes('Earlier fixture'),'Earlier announcement moves to Updates');
   }
-  check(feedHost.textContent.includes('Pinned fixture'),'Pinned announcement remains visible');
+  const announcementFrames = [...feedHost.querySelectorAll('fieldset.activity-announcement-frame')];
+  check(announcementFrames.length === 3, 'Pinned, featured and archived announcements share the frame');
+  for (const [index, title] of ['Pinned fixture', 'Latest fixture', 'Earlier fixture'].entries()) {
+    const frame = announcementFrames[index];
+    const legend = frame.querySelector(':scope > legend');
+    const content = frame.querySelector('.activity-announcement-content');
+    check(legend?.textContent.trim() === title, 'Announcement title is embedded in the frame');
+    check(legend.getBoundingClientRect().bottom <= content.getBoundingClientRect().top + 1,
+      'Frame title has clearance above announcement text');
+    check(frame.scrollWidth <= frame.clientWidth + 1, 'Announcement frame fits its feed column');
+  }
+  check(announcementFrames[0].querySelector('legend svg'), 'Pinned announcement keeps its pin in the frame');
   const preview=document.createElement('span');preview.className='activity-preview-trigger activity-preview-trigger--avatar';
   preview.style.cssText='position:fixed;right:1px;bottom:1px';preview.innerHTML='<button>Edge player</button><span class="activity-preview-profile"><b>LV 10</b><small>Collector</small></span>';
   feedHost.append(preview);preview.querySelector('button').focus();preview.dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));

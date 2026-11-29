@@ -173,24 +173,36 @@
   font-size: 9px;
   line-height: 1.45;
 }
+.activity-announcement-frame {
+  display: block;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0 7px 6px;
+  border-radius: 6px;
+}
+.activity-announcement-frame legend {
+  max-inline-size: 100%;
+  padding: 0 5px;
+  color: #7be5ca;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  overflow-wrap: anywhere;
+}
 .activity-entry--announcement {
-  position:relative;
-  grid-template-columns:minmax(0,1fr) 17px;
-  border-color:#356257;
-  background:linear-gradient(110deg,#103129cc,#09130fdd);
+  border-color: #356257;
+  background: linear-gradient(110deg,#103129cc,#09130fdd);
 }
-.activity-entry--announcement p {
-  display:grid;
-  gap:4px;
-  color:#b8d2ca;
-}
-.activity-entry--announcement p>strong {
-  color:#7be5ca;
-  font-size:10px;
-  letter-spacing:.02em;
+.activity-entry--announcement .activity-announcement-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
 }
 .activity-announcement-body {
-  color:#a9bdb7;
+  color: #a9bdb7;
+  font-size: 9px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 .activity-contribution-group {
   margin:2px 0 3px;
@@ -251,35 +263,22 @@
   border-left:2px solid #244a41;
 }
 .activity-pinned-card {
-  position:relative;
-  margin:4px 0 7px;
-  padding:10px 9px 8px;
-  border:1px solid #a48435;
-  background:linear-gradient(110deg,#211b0c,#10130f);
-  color:#d9e4de;
+  margin: 0 0 7px;
+  border: 1px solid #a48435;
+  background: linear-gradient(110deg,#211b0c,#10130f);
 }
-.activity-pinned-card header {
-  position:absolute;
-  top:-7px;
-  left:7px;
-  display:inline-flex;
-  align-items:center;
-  gap:4px;
-  padding:0 4px;
-  background:#11150f;
-  color:#f0d073;
-  font-size: 8px;
-  letter-spacing:.04em;
+.activity-pinned-card legend {
+  color: #f0d073;
 }
-.activity-pinned-card header svg {
-  width:11px;
-  height:11px;
-  color:#e6b94a;
+.activity-pinned-card legend svg {
+  width: 11px;
+  height: 11px;
+  margin-inline-end: 4px;
+  color: #e6b94a;
+  vertical-align: middle;
 }
-.activity-pinned-card>div {
-  color:#c2d0ca;
-  font-size:9px;
-  line-height:1.45;
+.activity-pinned-card .activity-announcement-body {
+  color: #c2d0ca;
 }
 .account-activity-toggle {
   display: flex;

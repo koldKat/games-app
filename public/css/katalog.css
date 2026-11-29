@@ -195,32 +195,21 @@
 .signal-feed .activity-entry--level_up b,.signal-feed .activity-entry--level_up em {
   color: #f1c65a;
 }
-.signal-feed .activity-entry--announcement {
-  grid-template-columns:minmax(0,1fr) 28px;
-  padding:8px;
+.signal-feed .activity-announcement-frame {
+  padding: 0 9px 8px;
 }
-.signal-feed .activity-entry--announcement p {
-  font-size:12px;
+.signal-feed .activity-announcement-frame legend {
+  font-size: 13px;
 }
-.signal-feed .activity-entry--announcement p>strong {
-  font-size:13px;
+.signal-feed .activity-announcement-body {
+  font-size: 12px;
 }
 .signal-feed .activity-pinned-card {
-  margin:4px 0 12px;
-  padding:14px 13px 11px;
+  margin-bottom: 10px;
 }
-.signal-feed .activity-pinned-card header {
-  top:-9px;
-  left:10px;
-  font-size:10px;
-}
-.signal-feed .activity-pinned-card header svg {
-  width:13px;
-  height:13px;
-}
-.signal-feed .activity-pinned-card>div {
-  font-size:12px;
-  line-height:1.5;
+.signal-feed .activity-pinned-card legend svg {
+  width: 13px;
+  height: 13px;
 }
 @media (max-width: 520px) {
   .signal-main {

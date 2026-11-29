@@ -47,7 +47,6 @@ function userLabel(entry) {
   return `<span class="activity-identity">${preview(name, entry.avatarUrl, 'avatar', `${entry.username} avatar`, profile)}${roleBadgesMarkup(entry)}</span>`;
 }
 function phrase(entry) {
-  if (entry.type === 'announcement') return `<strong>${escapeHtml(entry.title)}</strong><span class="activity-announcement-body">${formatAnnouncementBody(entry.body)}</span>`;
   const user = userLabel(entry);
   if (entry.type === 'catalogue_contribution') {
     const rating = [3, 7, 12, 16, 18].includes(Number(entry.gamePegi)) ? Number(entry.gamePegi) : null;
@@ -60,13 +59,19 @@ function phrase(entry) {
   return base;
 }
 function card(entry) {
-  return `<article class="activity-entry activity-entry--${escapeHtml(entry.type)}"><p>${phrase(entry)}</p><time datetime="${escapeHtml(entry.createdAt)}">${age(entry.createdAt)}</time></article>`;
+  const time = `<time datetime="${escapeHtml(entry.createdAt)}">${age(entry.createdAt)}</time>`;
+  if (entry.type === 'announcement') return announcementCard(entry, { time });
+  return `<article class="activity-entry activity-entry--${escapeHtml(entry.type)}"><p>${phrase(entry)}</p>${time}</article>`;
+}
+function announcementCard(entry, { pin = '', time = '' } = {}) {
+  const classes = pin ? 'activity-pinned-card' : 'activity-entry activity-entry--announcement';
+  return `<fieldset class="activity-announcement-frame ${classes}"><legend>${pin}${escapeHtml(entry.title)}</legend><div class="activity-announcement-content"><div class="activity-announcement-body">${formatAnnouncementBody(entry.body)}</div>${time}</div></fieldset>`;
 }
 function pinnedCard(entry) {
   const pinIcon = `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/>
   </svg>`;
-  return `<section class="activity-pinned-card"><header>${pinIcon}<strong>${escapeHtml(entry.title)}</strong></header><div>${formatAnnouncementBody(entry.body)}</div></section>`;
+  return announcementCard(entry, { pin: pinIcon });
 }
 function timestamp(value) { return new Date(String(value || '').replace(' ', 'T') + 'Z'); }
 function dayLabel(value) {
