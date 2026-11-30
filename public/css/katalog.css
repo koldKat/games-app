@@ -196,7 +196,7 @@
   color: #f1c65a;
 }
 .signal-feed .activity-announcement-frame {
-  padding: 0 9px 8px;
+  padding: 0 9px 4px;
 }
 .signal-feed .activity-announcement-frame legend {
   font-size: 13px;
@@ -225,6 +225,9 @@
     grid-template-columns: minmax(0,1fr) 22px;
     gap: 6px;
     padding: 5px;
+  }
+  .signal-feed .activity-announcement-frame {
+    padding: 0 6px 3px;
   }
   .signal-feed .activity-entry p {
     font-size: 10px;

@@ -50,7 +50,10 @@ function phrase(entry) {
   const user = userLabel(entry);
   if (entry.type === 'catalogue_contribution' || entry.type === 'game_rating') {
     const rating = [3, 7, 12, 16, 18].includes(Number(entry.gamePegi)) ? Number(entry.gamePegi) : null;
-    const game = preview(`<a class="activity-game-link${rating ? ` activity-game-link--pegi-${rating}` : ''}"${pegiGameLinkStyle(rating)} href="/game/${encodeURIComponent(entry.gameSlug)}">${escapeHtml(entry.gameTitle)}</a>`, entry.coverUrl, 'cover', `${entry.gameTitle} cover`);
+    const title = escapeHtml(entry.gameTitle);
+    const game = entry.gameSlug
+      ? preview(`<a class="activity-game-link${rating ? ` activity-game-link--pegi-${rating}` : ''}"${pegiGameLinkStyle(rating)} href="/game/${encodeURIComponent(entry.gameSlug)}">${title}</a>`, entry.coverUrl, 'cover', `${entry.gameTitle} cover`)
+      : `<strong>${title}</strong>`;
     const platform = entry.gamePlatform ? `<span class="activity-platform-tag ${platformThemeClass(entry.gamePlatform)}">${escapeHtml(platformDisplayName(entry.gamePlatform))}</span>` : '';
     if (entry.type === 'game_rating') {
       return `${user} rated ${game}${platform} <strong class="activity-game-score">${escapeHtml(entry.gameRating)}/5</strong>.`;

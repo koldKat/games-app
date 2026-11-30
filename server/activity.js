@@ -128,14 +128,33 @@ function recordLevelUp(userId, level, title, previousTitle) {
   return write('level_up', { userId, ref: `level:${level}`, templateId: templateFor('level_up'), data: { level, title, titleGained: Boolean(title && title !== previousTitle) } });
 }
 function recordContribution(userId, gameId) { return write('catalogue_contribution', { userId, gameId, ref: `game:${gameId}` }); }
-function syncGameRating(userId, gameId, firstRating) {
-  const entry = db.prepare(`SELECT c.id FROM catalogue_entries c
-    JOIN catalogue_game_links link ON link.catalogue_id=c.id
-    WHERE link.game_id=? AND c.status='public'`).get(gameId);
-  if (!entry) return false;
-  if (firstRating) write('game_rating', { userId, ref: `release:${entry.id}` });
-  return true;
+function recordGameRating(userId, gameId, createdAt = null) {
+  const refs = db.prepare(`SELECT activity.event_ref AS priorRef, entry.id AS releaseId
+    FROM games game
+    LEFT JOIN catalogue_game_links link ON link.game_id=game.id
+    LEFT JOIN catalogue_entries entry ON entry.id=link.catalogue_id AND entry.status='public'
+    LEFT JOIN activity_events activity ON activity.type='game_rating' AND activity.user_id=?
+      AND activity.event_ref='game:' || game.id
+    WHERE game.id=?`).get(userId, gameId);
+  if (!refs || refs.priorRef) return false;
+  const ref = refs.releaseId ? `release:${refs.releaseId}` : `game:${gameId}`;
+  return write('game_rating', { userId, ref, createdAt });
 }
+const backfillGameRatings = db.transaction(() => {
+  const migration = 'signal-game-rating-history-v1';
+  if (db.prepare('SELECT 1 FROM runtime_settings WHERE key=?').get(migration)) return 0;
+  const history = db.prepare(`SELECT progression.user_id AS userId, state.game_id AS gameId, progression.created_at AS createdAt
+    FROM progression_events progression
+    JOIN game_player_state state ON state.game_id=CAST(progression.ref AS INTEGER) AND state.user_id=progression.user_id
+    JOIN users ON users.id=progression.user_id
+    WHERE progression.event='rating_added' AND progression.created_at>=datetime('now', ?)
+      AND state.rating IS NOT NULL AND state.hidden=0 AND users.hide_from_activity=0
+    ORDER BY progression.created_at, progression.id`).all(`-${FEED_DAYS} days`);
+  let count = 0;
+  for (const row of history) if (recordGameRating(row.userId, row.gameId, row.createdAt)) count++;
+  db.prepare("INSERT INTO runtime_settings(key,value) VALUES (?,CURRENT_TIMESTAMP)").run(migration);
+  return count;
+});
 function backfillContributions() {
   const rows = db.prepare(`SELECT submitted_by_user_id AS userId, source_game_id AS gameId, published_at AS publishedAt
     FROM catalogue_entries WHERE status='public' AND submitted_by_user_id IS NOT NULL AND source_game_id IS NOT NULL`).all();
@@ -216,10 +235,10 @@ function list(limit = null) {
       u.username, u.avatar_path AS avatarPath, u.is_sidekick AS sidekick,
       CASE WHEN u.public_profile=1 AND u.admin_locked=0 THEN 1 ELSE 0 END AS publicProfile,
       COALESCE(up.xp, 0) AS userXp,
-      t.template, COALESCE(r.title,c.title) AS gameTitle, COALESCE(r.slug,c.slug) AS gameSlug,
-      COALESCE(r.platform,c.platform) AS gamePlatform, COALESCE(r.pegi,c.pegi) AS gamePegi,
+      t.template, COALESCE(r.title,c.title,g.title) AS gameTitle, COALESCE(r.slug,c.slug) AS gameSlug,
+      COALESCE(r.platform,c.platform,g.platform) AS gamePlatform, COALESCE(r.pegi,c.pegi) AS gamePegi,
       COALESCE(r.cover_url,c.cover_url) AS coverUrl,
-      CASE WHEN r.id IS NOT NULL THEN (
+      CASE WHEN g.id IS NOT NULL THEN ps_game.rating WHEN r.id IS NOT NULL THEN (
         SELECT ps.rating FROM catalogue_game_links link
         JOIN game_player_state ps ON ps.game_id=link.game_id AND ps.user_id=a.user_id
         WHERE link.catalogue_id=r.id AND ps.rating IS NOT NULL AND ps.hidden=0
@@ -230,7 +249,13 @@ function list(limit = null) {
     LEFT JOIN user_progression up ON up.user_id=a.user_id
     LEFT JOIN activity_templates t ON t.id=a.template_id
     LEFT JOIN catalogue_entries c ON c.source_game_id=a.game_id AND c.status='public'
-    LEFT JOIN catalogue_entries r ON a.type='game_rating' AND r.id=CAST(substr(a.event_ref, 9) AS INTEGER) AND r.status='public'
+    LEFT JOIN games g ON a.type='game_rating' AND a.event_ref LIKE 'game:%'
+      AND g.id=CAST(substr(a.event_ref, 6) AS INTEGER)
+    LEFT JOIN game_player_state ps_game ON ps_game.game_id=g.id AND ps_game.user_id=a.user_id AND ps_game.hidden=0
+    LEFT JOIN catalogue_game_links rating_link ON rating_link.game_id=g.id
+    LEFT JOIN catalogue_entries r ON a.type='game_rating' AND r.status='public'
+      AND r.id=CASE WHEN g.id IS NOT NULL THEN rating_link.catalogue_id
+                    WHEN a.event_ref LIKE 'release:%' THEN CAST(substr(a.event_ref, 9) AS INTEGER) END
     WHERE a.created_at >= datetime('now', ?) AND COALESCE(u.hide_from_activity, 0)=0
       AND (a.type <> 'catalogue_contribution' OR c.id IS NOT NULL)
   )
@@ -258,4 +283,4 @@ function feed() {
   return { entries, pinned: pinned ? feedAnnouncement(pinned) : null };
 }
 
-module.exports = { FEED_DAYS, ANNOUNCEMENT_BODY_MAX_LENGTH, ANNOUNCEMENT_TITLE_MAX_LENGTH, backfillContributions, backfillLevelUps, createAnnouncement, deleteAnnouncement, feed, list, listAnnouncements, pinAnnouncement, publishAnnouncement, recordContribution, recordCrewJoin, recordJoin, recordLevelUp, syncGameRating, unpinAnnouncement, unpublishAnnouncement, updateAnnouncement };
+module.exports = { FEED_DAYS, ANNOUNCEMENT_BODY_MAX_LENGTH, ANNOUNCEMENT_TITLE_MAX_LENGTH, backfillContributions, backfillGameRatings, backfillLevelUps, createAnnouncement, deleteAnnouncement, feed, list, listAnnouncements, pinAnnouncement, publishAnnouncement, recordContribution, recordCrewJoin, recordGameRating, recordJoin, recordLevelUp, unpinAnnouncement, unpublishAnnouncement, updateAnnouncement };

@@ -123,11 +123,38 @@ test('public ratings appear once per release and refresh in place as the rating 
   assert.equal(ratings().length, 0);
   rate(5, { playStatus: 'backlog' });
   assert.equal(ratings()[0].id, first.id);
-  const privateGame = data.createGame(user.id, { title: 'Private rating', platform: 'PC', rating: 1 });
-  bridge.syncKatalogAndRecordProgress(user.id, privateGame, { created: true });
+  const unlistedGame = data.createGame(user.id, { title: 'Unlisted rated game', platform: 'PC', rating: 1, notes: 'Personal notes' });
+  bridge.syncKatalogAndRecordProgress(user.id, unlistedGame, { created: true });
+  assert.equal(ratings().length, 2);
+  const unlisted = ratings().find(entry => entry.gameTitle === unlistedGame.title);
+  assert.equal(unlisted.gameRating, 1);
+  assert.equal(unlisted.gameSlug, '');
+  assert.equal(unlisted.coverUrl, '');
+  assert.equal(unlisted.notes, undefined);
+  const hidden = data.updateGame(user.id, unlistedGame.id, { ...unlistedGame, playStatus: 'hidden' });
+  bridge.syncKatalogAndRecordProgress(user.id, hidden, { previous: unlistedGame });
+  assert.equal(ratings().length, 1);
+  const visible = data.updateGame(user.id, unlistedGame.id, { ...hidden, playStatus: 'backlog' });
+  bridge.syncKatalogAndRecordProgress(user.id, visible, { previous: hidden });
+  assert.equal(ratings().find(entry => entry.gameTitle === unlistedGame.title).id, unlisted.id);
+  data.deleteGame(user.id, unlistedGame.id);
   assert.equal(ratings().length, 1);
   await auth.updateAccount(user.id, { currentPassword: 'password-ratings', hideFromActivity: true });
   assert.equal(ratings().length, 0);
+});
+
+test('rating history restores visible games at their original timestamps once', async () => {
+  const user = await auth.register('rating_history', 'password-history');
+  const timestamp = new Date(Date.now() - 86400000).toISOString().slice(0, 19).replace('T', ' ');
+  const visible = data.createGame(user.id, { title: 'Old visible rating', platform: 'PC', rating: 3.5 });
+  const hidden = data.createGame(user.id, { title: 'Old hidden rating', platform: 'PC', rating: 3, playStatus: 'hidden' });
+  const insert = data.db.prepare(`INSERT INTO progression_events(user_id,event,ref,amount,created_at)
+    VALUES (?, 'rating_added', ?, 10, ?)`);
+  for (const game of [visible, hidden]) insert.run(user.id, String(game.id), timestamp);
+  assert.equal(activity.backfillGameRatings(), 1);
+  assert.equal(activity.backfillGameRatings(), 0);
+  const rows = activity.list().filter(row => row.type === 'game_rating' && row.username === user.username);
+  assert.deepEqual(rows.map(row => [row.gameTitle, row.gameRating, row.createdAt]), [[visible.title, 3.5, timestamp]]);
 });
 
 test('admin announcements stay drafts until published and a pinned notice leads Signal', () => {
