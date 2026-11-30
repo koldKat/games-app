@@ -161,6 +161,33 @@ const backfillGameRatings = db.transaction(() => {
   db.prepare("INSERT INTO runtime_settings(key,value) VALUES (?,CURRENT_TIMESTAMP)").run(migration);
   return count;
 });
+const backfillGameStatuses = db.transaction(() => {
+  const migration = 'signal-game-status-history-v1';
+  if (db.prepare('SELECT 1 FROM runtime_settings WHERE key=?').get(migration)) return 0;
+  const history = db.prepare(`SELECT e.id, e.user_id AS userId, g.id AS gameId, e.created_at AS createdAt,
+      CASE e.event WHEN 'playing_started' THEN 'playing' ELSE 'completed' END AS playStatus
+    FROM progression_events e
+    JOIN games g ON g.id=CAST(e.ref AS INTEGER) AND e.ref=CAST(g.id AS TEXT)
+    JOIN game_player_state ps ON ps.game_id=g.id AND ps.user_id=e.user_id AND ps.hidden=0
+    JOIN users u ON u.id=e.user_id AND u.hide_from_activity=0
+    LEFT JOIN catalogue_game_links link ON link.game_id=g.id
+    LEFT JOIN catalogue_entries release ON release.id=link.catalogue_id AND release.status='public'
+    WHERE e.event IN ('playing_started', 'game_completed') AND e.created_at>=datetime('now', ?)
+      AND (g.user_id=e.user_id OR release.id IS NOT NULL)
+      AND NOT EXISTS (
+        SELECT 1 FROM activity_events a WHERE a.type='game_status' AND a.user_id=e.user_id
+          AND a.event_ref LIKE 'game:' || g.id || ':%' AND a.created_at=e.created_at
+          AND json_extract(a.data_json, '$.playStatus')=
+            CASE e.event WHEN 'playing_started' THEN 'playing' ELSE 'completed' END
+      )
+    ORDER BY e.created_at,e.id`).all(`-${FEED_DAYS} days`);
+  let count = 0;
+  for (const { id, userId, gameId, createdAt, playStatus } of history) {
+    if (write('game_status', { userId, ref: `game:${gameId}:history:${id}`, data: { playStatus }, createdAt })) count++;
+  }
+  db.prepare("INSERT INTO runtime_settings(key,value) VALUES (?,CURRENT_TIMESTAMP)").run(migration);
+  return count;
+});
 function backfillContributions() {
   const rows = db.prepare(`SELECT submitted_by_user_id AS userId, source_game_id AS gameId, published_at AS publishedAt
     FROM catalogue_entries WHERE status='public' AND submitted_by_user_id IS NOT NULL AND source_game_id IS NOT NULL`).all();
@@ -293,4 +320,4 @@ function feed() {
   return { entries, pinned: pinned ? feedAnnouncement(pinned) : null };
 }
 
-module.exports = { FEED_DAYS, ANNOUNCEMENT_BODY_MAX_LENGTH, ANNOUNCEMENT_TITLE_MAX_LENGTH, backfillContributions, backfillGameRatings, backfillLevelUps, createAnnouncement, deleteAnnouncement, feed, list, listAnnouncements, pinAnnouncement, publishAnnouncement, recordContribution, recordCrewJoin, recordGameRating, recordGameStatus, recordJoin, recordLevelUp, unpinAnnouncement, unpublishAnnouncement, updateAnnouncement };
+module.exports = { FEED_DAYS, ANNOUNCEMENT_BODY_MAX_LENGTH, ANNOUNCEMENT_TITLE_MAX_LENGTH, backfillContributions, backfillGameRatings, backfillGameStatuses, backfillLevelUps, createAnnouncement, deleteAnnouncement, feed, list, listAnnouncements, pinAnnouncement, publishAnnouncement, recordContribution, recordCrewJoin, recordGameRating, recordGameStatus, recordJoin, recordLevelUp, unpinAnnouncement, unpublishAnnouncement, updateAnnouncement };

@@ -196,6 +196,26 @@ test('rating history restores visible games at their original timestamps once', 
   assert.deepEqual(rows.map(row => [row.gameTitle, row.gameRating, row.createdAt]), [[visible.title, 3.5, timestamp]]);
 });
 
+test('Signal restores evidenced recent starts and completions at their original timestamps', async () => {
+  const user = await auth.register('status_history', 'password-status-history');
+  const played = data.createGame(user.id, { title: 'Archived start', platform: 'PC', playStatus: 'abandoned' });
+  const finished = data.createGame(user.id, { title: 'Archived finish', platform: 'PC', playStatus: 'completed' });
+  const hidden = data.createGame(user.id, { title: 'Hidden finish', platform: 'PC', playStatus: 'hidden' });
+  const startedAt = new Date(Date.now() - 172800000).toISOString().slice(0, 19).replace('T', ' ');
+  const completedAt = new Date(Date.now() - 86400000).toISOString().slice(0, 19).replace('T', ' ');
+  const insert = data.db.prepare('INSERT INTO progression_events(user_id,event,ref,amount,created_at) VALUES (?,?,?,10,?)');
+  insert.run(user.id, 'playing_started', String(played.id), startedAt);
+  insert.run(user.id, 'game_completed', String(finished.id), completedAt);
+  insert.run(user.id, 'game_completed', String(hidden.id), completedAt);
+  assert.equal(activity.backfillGameStatuses(), 2);
+  assert.equal(activity.backfillGameStatuses(), 0);
+  const rows = activity.list().filter(row => row.type === 'game_status' && row.username === user.username);
+  assert.deepEqual(rows.map(row => [row.gameTitle, row.playStatus, row.createdAt]), [
+    [finished.title, 'completed', completedAt],
+    [played.title, 'playing', startedAt],
+  ]);
+});
+
 test('admin announcements stay drafts until published and a pinned notice leads Signal', () => {
   const draft = activity.createAnnouncement({ title: 'Night shift', body: 'Fresh metadata is **live**.' });
   assert.equal(draft.draft, true);
