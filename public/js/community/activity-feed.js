@@ -58,7 +58,7 @@ function phrase(entry) {
     const platform = entry.gamePlatform ? `<span class="activity-platform-tag ${platformThemeClass(entry.gamePlatform)}">${escapeHtml(platformDisplayName(entry.gamePlatform))}</span>` : '';
     if (entry.type === 'game_rating') {
       const score = Number(entry.gameRating);
-      return `${user} rated ${game}${platform} <span class="rating-stars activity-game-score" role="img" aria-label="${score} out of 5 stars">${ratingStars(score)}</span>.`;
+      return `${user} rated ${game}${platform} <span class="rating-stars activity-game-score" role="img" aria-label="${score} out of 5 stars">${ratingStars(score)}</span>`;
     }
     return `${user} contributed ${game}${platform} to the Kat·a·log.`;
   }
