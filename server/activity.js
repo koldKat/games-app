@@ -55,7 +55,7 @@ const templateTable = (name) => `CREATE TABLE ${name} (
 )`;
 const eventTable = (name, templates) => `CREATE TABLE ${name} (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  type TEXT NOT NULL CHECK (type IN ('join', 'level_up', 'catalogue_contribution', 'crew_join')),
+  type TEXT NOT NULL CHECK (type IN ('join', 'level_up', 'catalogue_contribution', 'crew_join', 'game_rating')),
   user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
   game_id INTEGER REFERENCES games(id) ON DELETE SET NULL,
   event_ref TEXT NOT NULL DEFAULT '',
@@ -82,7 +82,7 @@ db.exec(`
 const activityColumns = db.pragma('table_info(activity_events)').map(column => column.name);
 if (!activityColumns.includes('event_ref')) db.exec("ALTER TABLE activity_events ADD COLUMN event_ref TEXT NOT NULL DEFAULT ''");
 const schema = db.prepare("SELECT sql FROM sqlite_master WHERE name='activity_events'").pluck().get();
-if (!schema.includes("'crew_join'")) {
+if (!schema.includes("'game_rating'")) {
   db.transaction(() => {
     const sequences = db.prepare("SELECT name,seq FROM sqlite_sequence WHERE name IN ('activity_events','activity_templates')").all();
     db.exec(`
@@ -128,6 +128,14 @@ function recordLevelUp(userId, level, title, previousTitle) {
   return write('level_up', { userId, ref: `level:${level}`, templateId: templateFor('level_up'), data: { level, title, titleGained: Boolean(title && title !== previousTitle) } });
 }
 function recordContribution(userId, gameId) { return write('catalogue_contribution', { userId, gameId, ref: `game:${gameId}` }); }
+function syncGameRating(userId, gameId, firstRating) {
+  const entry = db.prepare(`SELECT c.id FROM catalogue_entries c
+    JOIN catalogue_game_links link ON link.catalogue_id=c.id
+    WHERE link.game_id=? AND c.status='public'`).get(gameId);
+  if (!entry) return false;
+  if (firstRating) write('game_rating', { userId, ref: `release:${entry.id}` });
+  return true;
+}
 function backfillContributions() {
   const rows = db.prepare(`SELECT submitted_by_user_id AS userId, source_game_id AS gameId, published_at AS publishedAt
     FROM catalogue_entries WHERE status='public' AND submitted_by_user_id IS NOT NULL AND source_game_id IS NOT NULL`).all();
@@ -203,27 +211,39 @@ function listAnnouncements() { return db.prepare('SELECT * FROM announcements OR
 function feedAnnouncement(row) { return { ...announcementRow(row), type: 'announcement', createdAt: row.published_at }; }
 function list(limit = null) {
   const take = Number.isFinite(Number(limit)) && Number(limit) > 0 ? Math.floor(Number(limit)) : 0;
-  const query = `SELECT a.id, a.type, a.game_id AS gameId, a.data_json AS dataJson, a.created_at AS createdAt,
+  const query = `WITH activity_rows AS (
+    SELECT a.id, a.type, a.game_id AS gameId, a.data_json AS dataJson, a.created_at AS createdAt,
       u.username, u.avatar_path AS avatarPath, u.is_sidekick AS sidekick,
       CASE WHEN u.public_profile=1 AND u.admin_locked=0 THEN 1 ELSE 0 END AS publicProfile,
       COALESCE(up.xp, 0) AS userXp,
-      t.template, c.title AS gameTitle, c.slug AS gameSlug, c.platform AS gamePlatform,
-      c.pegi AS gamePegi, c.cover_url AS coverUrl
+      t.template, COALESCE(r.title,c.title) AS gameTitle, COALESCE(r.slug,c.slug) AS gameSlug,
+      COALESCE(r.platform,c.platform) AS gamePlatform, COALESCE(r.pegi,c.pegi) AS gamePegi,
+      COALESCE(r.cover_url,c.cover_url) AS coverUrl,
+      CASE WHEN r.id IS NOT NULL THEN (
+        SELECT ps.rating FROM catalogue_game_links link
+        JOIN game_player_state ps ON ps.game_id=link.game_id AND ps.user_id=a.user_id
+        WHERE link.catalogue_id=r.id AND ps.rating IS NOT NULL AND ps.hidden=0
+        ORDER BY ps.updated_at DESC, ps.game_id DESC LIMIT 1
+      ) END AS gameRating
     FROM activity_events a
     LEFT JOIN users u ON u.id=a.user_id
     LEFT JOIN user_progression up ON up.user_id=a.user_id
     LEFT JOIN activity_templates t ON t.id=a.template_id
     LEFT JOIN catalogue_entries c ON c.source_game_id=a.game_id AND c.status='public'
+    LEFT JOIN catalogue_entries r ON a.type='game_rating' AND r.id=CAST(substr(a.event_ref, 9) AS INTEGER) AND r.status='public'
     WHERE a.created_at >= datetime('now', ?) AND COALESCE(u.hide_from_activity, 0)=0
       AND (a.type <> 'catalogue_contribution' OR c.id IS NOT NULL)
-    ORDER BY a.created_at DESC, a.id DESC${take ? ' LIMIT ?' : ''}`;
+  )
+  SELECT * FROM activity_rows WHERE type <> 'game_rating' OR gameRating IS NOT NULL
+  ORDER BY createdAt DESC, id DESC${take ? ' LIMIT ?' : ''}`;
   const rows = db.prepare(query).all(`-${FEED_DAYS} days`, ...(take ? [take] : []));
   const badgeOwner = ownerUsername();
   return rows.map(row => {
     const progression = progressForXp(row.userXp);
     return { id: row.id, type: row.type, username: row.username || 'Unknown curator', avatarUrl: row.avatarPath ? `/avatars/${row.avatarPath}` : null,
       publicProfile: Boolean(row.publicProfile), badges: roleBadges(row.username, badgeOwner,row.sidekick),
-      userLevel: progression.level, userTitle: progression.title, template: row.template || '', gameTitle: row.gameTitle || '', gameSlug: row.gameSlug || '', gamePlatform: row.gamePlatform || '', gamePegi: row.gamePegi == null ? null : Number(row.gamePegi), coverUrl: row.coverUrl || '', createdAt: row.createdAt, ...parseData(row.dataJson) };
+      userLevel: progression.level, userTitle: progression.title, template: row.template || '', gameTitle: row.gameTitle || '', gameSlug: row.gameSlug || '', gamePlatform: row.gamePlatform || '', gamePegi: row.gamePegi == null ? null : Number(row.gamePegi), coverUrl: row.coverUrl || '', createdAt: row.createdAt, ...parseData(row.dataJson),
+      ...(row.type === 'game_rating' ? { gameRating: row.gameRating } : {}) };
   });
 }
 
@@ -238,4 +258,4 @@ function feed() {
   return { entries, pinned: pinned ? feedAnnouncement(pinned) : null };
 }
 
-module.exports = { FEED_DAYS, ANNOUNCEMENT_BODY_MAX_LENGTH, ANNOUNCEMENT_TITLE_MAX_LENGTH, backfillContributions, backfillLevelUps, createAnnouncement, deleteAnnouncement, feed, list, listAnnouncements, pinAnnouncement, publishAnnouncement, recordContribution, recordCrewJoin, recordJoin, recordLevelUp, unpinAnnouncement, unpublishAnnouncement, updateAnnouncement };
+module.exports = { FEED_DAYS, ANNOUNCEMENT_BODY_MAX_LENGTH, ANNOUNCEMENT_TITLE_MAX_LENGTH, backfillContributions, backfillLevelUps, createAnnouncement, deleteAnnouncement, feed, list, listAnnouncements, pinAnnouncement, publishAnnouncement, recordContribution, recordCrewJoin, recordJoin, recordLevelUp, syncGameRating, unpinAnnouncement, unpublishAnnouncement, updateAnnouncement };

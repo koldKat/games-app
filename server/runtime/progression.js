@@ -7,6 +7,14 @@ function createProgressionBridge({ progression, katalog, activity, events }) {
   }
   function syncKatalogAndRecordProgress(userId, game, options) {
     const katalogResult = katalog.syncGameSafely(userId, game);
+    const previous = options?.previous;
+    const rating = game.rating ?? null;
+    const previousRating = previous?.rating ?? null;
+    const visibilityChanged = Boolean(previous?.hidden) !== Boolean(game.hidden);
+    if ((options?.created || previous) && (rating !== previousRating || (visibilityChanged && rating !== null)) &&
+        activity.syncGameRating(userId, game.id, previousRating === null && rating !== null && !game.hidden)) {
+      events.publishPublicActivity();
+    }
     return recordGameProgress(userId, game, { ...options, katalogContribution: isKatalogContribution(userId, game, katalogResult) });
   }
   function publishAppEvent(userId, event, payload, options) {

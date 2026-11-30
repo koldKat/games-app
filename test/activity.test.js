@@ -84,6 +84,52 @@ test('public Kat·a·log contributions can be safely backfilled into Signal with
   assert.equal(contribution?.gamePlatform, 'PC');
 });
 
+test('public ratings appear once per release and refresh in place as the rating changes', async () => {
+  const { createProgressionBridge } = require('../server/runtime/progression');
+  const user = await auth.register('signal_ratings', 'password-ratings');
+  const game = data.createGame(user.id, { title: 'Signal Rated Game', platform: 'PC' });
+  const result = data.db.prepare(`INSERT INTO catalogue_entries(slug,title,title_key,platform,platform_key,cover_url,status)
+    VALUES ('signal-rated-game-pc','Signal Rated Game','signal rated game','PC','pc','/covers/rating-test.jpg','public')`).run();
+  const catalogueId = Number(result.lastInsertRowid);
+  data.db.prepare('INSERT INTO catalogue_game_links(catalogue_id,game_id,user_id) VALUES (?,?,?)').run(catalogueId, game.id, user.id);
+  let refreshes = 0;
+  const bridge = createProgressionBridge({
+    activity, progression: { recordGame: () => ({ awards: [] }) },
+    katalog: { syncGameSafely: () => null }, events: { publishPublicActivity: () => { refreshes++; } },
+  });
+  const ratings = () => activity.feed().entries.filter(entry => entry.type === 'game_rating' && entry.username === user.username);
+  let previous = game;
+  function rate(rating, extra = {}) {
+    const updated = data.updateGame(user.id, game.id, { ...previous, ...extra, rating });
+    bridge.syncKatalogAndRecordProgress(user.id, updated, { previous });
+    previous = updated;
+  }
+  rate(4.5);
+  assert.equal(refreshes, 1);
+  assert.equal(ratings().length, 1);
+  assert.equal(ratings()[0].gameRating, 4.5);
+  assert.equal(ratings()[0].gameSlug, 'signal-rated-game-pc');
+  const first = ratings()[0];
+  rate(4.5, { notes: 'edited notes' });
+  assert.equal(refreshes, 1);
+  rate(3);
+  assert.equal(refreshes, 2);
+  assert.deepEqual(ratings().map(({ id, createdAt, gameRating }) => [id, createdAt, gameRating]), [[first.id, first.createdAt, 3]]);
+  rate(null);
+  assert.equal(ratings().length, 0);
+  rate(5);
+  assert.equal(ratings()[0].id, first.id);
+  rate(5, { playStatus: 'hidden' });
+  assert.equal(ratings().length, 0);
+  rate(5, { playStatus: 'backlog' });
+  assert.equal(ratings()[0].id, first.id);
+  const privateGame = data.createGame(user.id, { title: 'Private rating', platform: 'PC', rating: 1 });
+  bridge.syncKatalogAndRecordProgress(user.id, privateGame, { created: true });
+  assert.equal(ratings().length, 1);
+  await auth.updateAccount(user.id, { currentPassword: 'password-ratings', hideFromActivity: true });
+  assert.equal(ratings().length, 0);
+});
+
 test('admin announcements stay drafts until published and a pinned notice leads Signal', () => {
   const draft = activity.createAnnouncement({ title: 'Night shift', body: 'Fresh metadata is **live**.' });
   assert.equal(draft.draft, true);

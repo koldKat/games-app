@@ -48,10 +48,13 @@ function userLabel(entry) {
 }
 function phrase(entry) {
   const user = userLabel(entry);
-  if (entry.type === 'catalogue_contribution') {
+  if (entry.type === 'catalogue_contribution' || entry.type === 'game_rating') {
     const rating = [3, 7, 12, 16, 18].includes(Number(entry.gamePegi)) ? Number(entry.gamePegi) : null;
     const game = preview(`<a class="activity-game-link${rating ? ` activity-game-link--pegi-${rating}` : ''}"${pegiGameLinkStyle(rating)} href="/game/${encodeURIComponent(entry.gameSlug)}">${escapeHtml(entry.gameTitle)}</a>`, entry.coverUrl, 'cover', `${entry.gameTitle} cover`);
     const platform = entry.gamePlatform ? `<span class="activity-platform-tag ${platformThemeClass(entry.gamePlatform)}">${escapeHtml(platformDisplayName(entry.gamePlatform))}</span>` : '';
+    if (entry.type === 'game_rating') {
+      return `${user} rated ${game}${platform} <strong class="activity-game-score">${escapeHtml(entry.gameRating)}/5</strong>.`;
+    }
     return `${user} contributed ${game}${platform} to the Kat·a·log.`;
   }
   const base = escapeHtml(entry.template || '').replaceAll('{name}', user).replaceAll('{level}', escapeHtml(entry.level));
@@ -135,7 +138,7 @@ function newspaperCards(entries) {
     : '';
   return `${announcementMarkup}<div class="activity-newspaper">
     ${laneMarkup(entries, 'katalog', 'KAT·A·LOG // UPDATES', 'Games and news from the shared index.')}
-    ${laneMarkup(entries, 'collector', 'COLLECTORS // SIGNAL', 'New curators, crews, levels, and titles.')}
+    ${laneMarkup(entries, 'collector', 'COLLECTORS // SIGNAL', 'New curators, crews, levels, titles, and ratings.')}
   </div>`;
 }
 export function createActivityFeed() {

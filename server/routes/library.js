@@ -60,7 +60,10 @@ function createLibraryRoutes({
       const existing = db.getGame(user.id, Number(match[1]));
       if (existing?.canDelete === false) return sendJson(response,403,{error:'Only the player who added this game can delete it.'});
       if (!existing || !db.deleteGame(user.id, Number(match[1]))) return sendJson(response, 404, { error: 'Game not found.' });
-      coverStorage.removeLocal(existing.coverUrl); notifyCrew(user.id); return sendJson(response, 200, { ok: true });
+      coverStorage.removeLocal(existing.coverUrl);
+      notifyCrew(user.id);
+      events?.publishPublicActivity();
+      return sendJson(response, 200, { ok: true });
     }
 
   };
