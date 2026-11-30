@@ -40,6 +40,10 @@
   color: #72e5c9;
   font-style: normal;
 }
+.activity-game-score {
+  font-size: 1.15em;
+  line-height: 1;
+}
 .activity-game-link {
   color: #82ead3;
   text-decoration: underline dotted #4f9c8d;
