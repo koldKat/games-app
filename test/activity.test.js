@@ -143,6 +143,45 @@ test('public ratings appear once per release and refresh in place as the rating 
   assert.equal(ratings().length, 0);
 });
 
+test('Signal records real visible play status transitions in order', async () => {
+  const { createProgressionBridge } = require('../server/runtime/progression');
+  const user = await auth.register('signal_status', 'password-status');
+  const game = data.createGame(user.id, { title: 'Signal Status Game', platform: 'PC', notes: 'Private notes' });
+  let refreshes = 0;
+  const bridge = createProgressionBridge({
+    activity, progression: { recordGame: () => ({ awards: [] }) },
+    katalog: { syncGameSafely: () => null }, events: { publishPublicActivity: () => { refreshes++; } },
+  });
+  const statuses = () => activity.feed().entries.filter(entry => entry.type === 'game_status' && entry.username === user.username);
+  function setStatus(playStatus, extra = {}) {
+    const current = data.getGame(user.id, game.id);
+    const updated = data.updateGame(user.id, game.id, { ...current, ...extra, playStatus }, { includePrevious: true });
+    bridge.syncKatalogAndRecordProgress(user.id, updated.game, { previous: updated.previous });
+  }
+  bridge.syncKatalogAndRecordProgress(user.id, game, { created: true });
+  assert.equal(statuses().length, 0);
+  setStatus('playing', { rating: 4 });
+  assert.equal(refreshes, 1);
+  setStatus('playing', { notes: 'New private notes' });
+  assert.equal(refreshes, 1);
+  for (const status of ['paused', 'playing', 'completed', 'abandoned', 'backlog']) setStatus(status);
+  assert.deepEqual(statuses().map(entry => entry.playStatus), ['backlog', 'abandoned', 'completed', 'playing', 'paused', 'playing']);
+  for (const entry of statuses()) {
+    assert.equal(entry.gameTitle, 'Signal Status Game');
+    assert.equal(entry.gamePlatform, 'PC');
+    assert.equal(entry.notes, undefined);
+  }
+  setStatus('hidden');
+  assert.equal(statuses().length, 0);
+  setStatus('backlog');
+  assert.equal(statuses().length, 6);
+  await auth.updateAccount(user.id, { currentPassword: 'password-status', hideFromActivity: true });
+  assert.equal(statuses().length, 0);
+  await auth.updateAccount(user.id, { currentPassword: 'password-status', hideFromActivity: false });
+  data.deleteGame(user.id, game.id);
+  assert.equal(statuses().length, 0);
+});
+
 test('rating history restores visible games at their original timestamps once', async () => {
   const user = await auth.register('rating_history', 'password-history');
   const timestamp = new Date(Date.now() - 86400000).toISOString().slice(0, 19).replace('T', ' ');

@@ -47,9 +47,16 @@ function userLabel(entry) {
     : `<b>${username}</b>`;
   return `<span class="activity-identity">${preview(name, entry.avatarUrl, 'avatar', `${entry.username} avatar`, profile)}${roleBadgesMarkup(entry)}</span>`;
 }
+const GAME_STATUS_PHRASES = Object.freeze({
+  backlog: 'moved {game} to their backlog',
+  playing: 'started playing {game}',
+  completed: 'finished {game}',
+  paused: 'paused {game}',
+  abandoned: 'abandoned {game}',
+});
 function phrase(entry) {
   const user = userLabel(entry);
-  if (entry.type === 'catalogue_contribution' || entry.type === 'game_rating') {
+  if (['catalogue_contribution', 'game_rating', 'game_status'].includes(entry.type)) {
     const rating = [3, 7, 12, 16, 18].includes(Number(entry.gamePegi)) ? Number(entry.gamePegi) : null;
     const title = escapeHtml(entry.gameTitle);
     const game = entry.gameSlug
@@ -59,6 +66,10 @@ function phrase(entry) {
     if (entry.type === 'game_rating') {
       const score = Number(entry.gameRating);
       return `${user} rated ${game}${platform} <span class="rating-stars activity-game-score" role="img" aria-label="${score} out of 5 stars">${ratingStars(score)}</span>`;
+    }
+    if (entry.type === 'game_status') {
+      const message = GAME_STATUS_PHRASES[entry.playStatus] || 'updated their play status for {game}';
+      return `${user} ${message.replace('{game}', () => game + platform)}`;
     }
     return `${user} contributed ${game}${platform} to the Kat·a·log.`;
   }
@@ -143,7 +154,7 @@ function newspaperCards(entries) {
     : '';
   return `${announcementMarkup}<div class="activity-newspaper">
     ${laneMarkup(entries, 'katalog', 'KAT·A·LOG // UPDATES', 'Games and news from the shared index.')}
-    ${laneMarkup(entries, 'collector', 'COLLECTORS // SIGNAL', 'New curators, crews, levels, titles, and ratings.')}
+    ${laneMarkup(entries, 'collector', 'COLLECTORS // SIGNAL', 'New curators, crews, levels, ratings, and play updates.')}
   </div>`;
 }
 export function createActivityFeed() {

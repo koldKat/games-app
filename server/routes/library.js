@@ -45,10 +45,11 @@ function createLibraryRoutes({
       let prepared;
       try {
         prepared = await prepareGameCover(await readJson(request), existing);
-        const game = db.updateGame(user.id, Number(match[1]), prepared.input);
-        if (!game) { if (prepared.createdUrl) coverStorage.removeLocal(prepared.createdUrl); return sendJson(response, 404, { error: 'Game not found.' }); }
-        finishGameCoverChange(existing, game);
-        const progressionResult = syncKatalogAndRecordProgress(user.id, game, { previous: existing });
+        const updated = db.updateGame(user.id, Number(match[1]), prepared.input, { includePrevious: true });
+        if (!updated) { if (prepared.createdUrl) coverStorage.removeLocal(prepared.createdUrl); return sendJson(response, 404, { error: 'Game not found.' }); }
+        const { game, previous } = updated;
+        finishGameCoverChange(previous, game);
+        const progressionResult = syncKatalogAndRecordProgress(user.id, game, { previous });
         notifyCrew(game.ownerUserId ?? user.id);
         return sendJson(response, 200, { ...game, progression: progressionResult });
       } catch (error) {

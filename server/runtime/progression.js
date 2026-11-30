@@ -10,11 +10,14 @@ function createProgressionBridge({ progression, katalog, activity, events }) {
     const previous = options?.previous;
     const rating = game.rating ?? null;
     const previousRating = previous?.rating ?? null;
-    const visibilityChanged = Boolean(previous?.hidden) !== Boolean(game.hidden);
-    if ((options?.created || previous) && (rating !== previousRating || (visibilityChanged && rating !== null))) {
-      if (rating !== null && !game.hidden) activity.recordGameRating(userId, game.id);
-      events.publishPublicActivity();
-    }
+    const isHidden = game.playStatus === 'hidden';
+    const wasHidden = previous?.playStatus === 'hidden';
+    const visibilityChanged = isHidden !== wasHidden;
+    const ratingChanged = (options?.created || previous) && (rating !== previousRating || (visibilityChanged && rating !== null));
+    const statusChanged = previous && !wasHidden && !isHidden && previous.playStatus !== game.playStatus;
+    if (ratingChanged && rating !== null && !isHidden) activity.recordGameRating(userId, game.id);
+    const statusRecorded = statusChanged && activity.recordGameStatus(userId, game.id, game.playStatus);
+    if (ratingChanged || statusRecorded || (previous && visibilityChanged)) events.publishPublicActivity();
     return recordGameProgress(userId, game, { ...options, katalogContribution: isKatalogContribution(userId, game, katalogResult) });
   }
   function publishAppEvent(userId, event, payload, options) {

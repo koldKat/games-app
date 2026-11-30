@@ -47,7 +47,7 @@ function createGame(userId, input) {
   const game = normalizeGame(input); const id = insert.run({ ...game, userId }).lastInsertRowid;
   crews.savePlayerState(userId,Number(id),game); canonical.syncGameById(id); return getGame(userId, id);
 }
-const updateGame = db.transaction(function updateGame(userId, id, input) {
+const updateGame = db.transaction(function updateGame(userId, id, input, { includePrevious = false } = {}) {
   const existing = getGame(userId,id);
   if (!existing) return null;
   const game = normalizeGame({ ...input,
@@ -58,7 +58,9 @@ const updateGame = db.transaction(function updateGame(userId, id, input) {
   }); const result = update.run({ ...game, id, userId:existing.ownerUserId, actorId:userId });
   if (!result.changes) return null;
   crews.savePlayerState(userId,id,game);
-  canonical.syncGameById(id); return getGame(userId, id);
+  canonical.syncGameById(id);
+  const updated = getGame(userId, id);
+  return includePrevious ? { game: updated, previous: existing } : updated;
 });
 
 function linkSteamGame(userId, id, steamGame = {}) {

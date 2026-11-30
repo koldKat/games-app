@@ -1,9 +1,10 @@
 'use strict';
 
+const { randomUUID } = require('node:crypto');
 const { db } = require('./db');
 const { roleBadges, ownerUsername } = require('./auth');
 const { progressForXp } = require('./progression-policy');
-const { UI_LOCALE } = require('./constants');
+const { STORED_PLAY_STATUS_VALUES, UI_LOCALE } = require('./constants');
 
 const FEED_DAYS = 30;
 const ANNOUNCEMENT_TITLE_MAX_LENGTH = 120;
@@ -55,7 +56,7 @@ const templateTable = (name) => `CREATE TABLE ${name} (
 )`;
 const eventTable = (name, templates) => `CREATE TABLE ${name} (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  type TEXT NOT NULL CHECK (type IN ('join', 'level_up', 'catalogue_contribution', 'crew_join', 'game_rating')),
+  type TEXT NOT NULL CHECK (type IN ('join', 'level_up', 'catalogue_contribution', 'crew_join', 'game_rating', 'game_status')),
   user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
   game_id INTEGER REFERENCES games(id) ON DELETE SET NULL,
   event_ref TEXT NOT NULL DEFAULT '',
@@ -82,7 +83,7 @@ db.exec(`
 const activityColumns = db.pragma('table_info(activity_events)').map(column => column.name);
 if (!activityColumns.includes('event_ref')) db.exec("ALTER TABLE activity_events ADD COLUMN event_ref TEXT NOT NULL DEFAULT ''");
 const schema = db.prepare("SELECT sql FROM sqlite_master WHERE name='activity_events'").pluck().get();
-if (!schema.includes("'game_rating'")) {
+if (!schema.includes("'game_status'")) {
   db.transaction(() => {
     const sequences = db.prepare("SELECT name,seq FROM sqlite_sequence WHERE name IN ('activity_events','activity_templates')").all();
     db.exec(`
@@ -140,6 +141,11 @@ function recordGameRating(userId, gameId, createdAt = null) {
   const ref = refs.releaseId ? `release:${refs.releaseId}` : `game:${gameId}`;
   return write('game_rating', { userId, ref, createdAt });
 }
+function recordGameStatus(userId, gameId, playStatus) {
+  if (!STORED_PLAY_STATUS_VALUES.includes(playStatus)) return false;
+  return write('game_status', { userId, ref: `game:${gameId}:${randomUUID()}`, data: { playStatus } });
+}
+
 const backfillGameRatings = db.transaction(() => {
   const migration = 'signal-game-rating-history-v1';
   if (db.prepare('SELECT 1 FROM runtime_settings WHERE key=?').get(migration)) return 0;
@@ -243,23 +249,27 @@ function list(limit = null) {
         JOIN game_player_state ps ON ps.game_id=link.game_id AND ps.user_id=a.user_id
         WHERE link.catalogue_id=r.id AND ps.rating IS NOT NULL AND ps.hidden=0
         ORDER BY ps.updated_at DESC, ps.game_id DESC LIMIT 1
-      ) END AS gameRating
+      ) END AS gameRating,
+      CASE WHEN ps_game.game_id IS NOT NULL AND (g.user_id=a.user_id OR r.id IS NOT NULL)
+        THEN json_extract(a.data_json, '$.playStatus') END AS gamePlayStatus
     FROM activity_events a
     LEFT JOIN users u ON u.id=a.user_id
     LEFT JOIN user_progression up ON up.user_id=a.user_id
     LEFT JOIN activity_templates t ON t.id=a.template_id
     LEFT JOIN catalogue_entries c ON c.source_game_id=a.game_id AND c.status='public'
-    LEFT JOIN games g ON a.type='game_rating' AND a.event_ref LIKE 'game:%'
+    LEFT JOIN games g ON a.type IN ('game_rating', 'game_status') AND a.event_ref LIKE 'game:%'
       AND g.id=CAST(substr(a.event_ref, 6) AS INTEGER)
     LEFT JOIN game_player_state ps_game ON ps_game.game_id=g.id AND ps_game.user_id=a.user_id AND ps_game.hidden=0
     LEFT JOIN catalogue_game_links rating_link ON rating_link.game_id=g.id
-    LEFT JOIN catalogue_entries r ON a.type='game_rating' AND r.status='public'
+    LEFT JOIN catalogue_entries r ON a.type IN ('game_rating', 'game_status') AND r.status='public'
       AND r.id=CASE WHEN g.id IS NOT NULL THEN rating_link.catalogue_id
                     WHEN a.event_ref LIKE 'release:%' THEN CAST(substr(a.event_ref, 9) AS INTEGER) END
     WHERE a.created_at >= datetime('now', ?) AND COALESCE(u.hide_from_activity, 0)=0
       AND (a.type <> 'catalogue_contribution' OR c.id IS NOT NULL)
   )
-  SELECT * FROM activity_rows WHERE type <> 'game_rating' OR gameRating IS NOT NULL
+  SELECT * FROM activity_rows
+  WHERE (type <> 'game_rating' OR gameRating IS NOT NULL)
+    AND (type <> 'game_status' OR gamePlayStatus IS NOT NULL)
   ORDER BY createdAt DESC, id DESC${take ? ' LIMIT ?' : ''}`;
   const rows = db.prepare(query).all(`-${FEED_DAYS} days`, ...(take ? [take] : []));
   const badgeOwner = ownerUsername();
@@ -283,4 +293,4 @@ function feed() {
   return { entries, pinned: pinned ? feedAnnouncement(pinned) : null };
 }
 
-module.exports = { FEED_DAYS, ANNOUNCEMENT_BODY_MAX_LENGTH, ANNOUNCEMENT_TITLE_MAX_LENGTH, backfillContributions, backfillGameRatings, backfillLevelUps, createAnnouncement, deleteAnnouncement, feed, list, listAnnouncements, pinAnnouncement, publishAnnouncement, recordContribution, recordCrewJoin, recordGameRating, recordJoin, recordLevelUp, unpinAnnouncement, unpublishAnnouncement, updateAnnouncement };
+module.exports = { FEED_DAYS, ANNOUNCEMENT_BODY_MAX_LENGTH, ANNOUNCEMENT_TITLE_MAX_LENGTH, backfillContributions, backfillGameRatings, backfillLevelUps, createAnnouncement, deleteAnnouncement, feed, list, listAnnouncements, pinAnnouncement, publishAnnouncement, recordContribution, recordCrewJoin, recordGameRating, recordGameStatus, recordJoin, recordLevelUp, unpinAnnouncement, unpublishAnnouncement, updateAnnouncement };
