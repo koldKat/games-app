@@ -332,7 +332,7 @@ main {
 .metric-grid strong {
   display:inline-block;
   margin-top:5px;
-  font-size:18px;
+  font-size:14px;
   line-height:1;
   white-space:nowrap;
   overflow:hidden;
@@ -342,7 +342,7 @@ main {
   display:inline-block;
   margin:0 0 0 5px;
   color:#7d8b99;
-  font-size:12px;
+  font-size:11px;
   line-height:1;
   white-space:nowrap
 }
