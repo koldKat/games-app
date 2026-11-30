@@ -1,3 +1,4 @@
+import { ratingStars } from '../ui-helpers/rating-stars.js';
 import { bindActivityPreviews } from './activity-previews.js';
 import { roleBadgesMarkup } from '../account/role-badges.js';
 import { formatAnnouncementBody } from './announcement-format.js';
@@ -56,7 +57,8 @@ function phrase(entry) {
       : `<strong>${title}</strong>`;
     const platform = entry.gamePlatform ? `<span class="activity-platform-tag ${platformThemeClass(entry.gamePlatform)}">${escapeHtml(platformDisplayName(entry.gamePlatform))}</span>` : '';
     if (entry.type === 'game_rating') {
-      return `${user} rated ${game}${platform} <strong class="activity-game-score">${escapeHtml(entry.gameRating)}/5</strong>.`;
+      const score = Number(entry.gameRating);
+      return `${user} rated ${game}${platform} <span class="rating-stars activity-game-score" role="img" aria-label="${score} out of 5 stars">${ratingStars(score)}</span>.`;
     }
     return `${user} contributed ${game}${platform} to the Kat·a·log.`;
   }
