@@ -124,21 +124,21 @@
   top: var(--activity-profile-top, 8px);
   left: var(--activity-profile-left, 8px);
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: center;
   gap: 6px;
   box-sizing: border-box;
   width: max-content;
   min-width: 112px;
   max-width: calc(100vw - 16px);
-  padding: 2px 5px;
+  padding: 3px 5px;
   border: 1px solid #3a7165;
   border-radius: 4px;
   background: #0a1916;
   box-shadow: 0 6px 18px #000b;
   color: #dbece6;
   font-size: 11px;
-  line-height: 1;
+  line-height: 1.25;
   opacity: 0;
   pointer-events: none;
   transform: translateY(3px);
@@ -148,11 +148,10 @@
 }
 .activity-preview-profile b {
   color: #72e5c9;
-  font-size: 11px;
 }
 .activity-preview-profile small {
   color: #b9c9c4;
-  font-size: 10px;
+  font-size: inherit;
 }
 .activity-preview-trigger:not(.activity-preview-dismissed):hover > img, .activity-preview-trigger:not(.activity-preview-dismissed):focus-within > img {
   opacity: 1;
