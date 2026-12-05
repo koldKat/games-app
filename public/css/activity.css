@@ -23,7 +23,7 @@
 }
 .activity-entry {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 17px;
+  grid-template-columns: minmax(0, 1fr) minmax(17px, max-content);
   gap: 6px;
   align-items: center;
   padding: 5px;
@@ -169,6 +169,8 @@
   font-size: 8px;
   line-height: 1;
   text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .activity-feed-empty {
   margin: auto 0;

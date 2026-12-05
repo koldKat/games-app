@@ -167,7 +167,7 @@
   color:#dcebe6;
 }
 .signal-feed .activity-entry {
-  grid-template-columns: minmax(0,1fr) 28px;
+  grid-template-columns: minmax(0, 1fr) minmax(28px, max-content);
   gap: 7px;
   padding: 5px 6px;
 }
@@ -222,7 +222,7 @@
     min-height: 170px;
   }
   .signal-feed .activity-entry {
-    grid-template-columns: minmax(0,1fr) 22px;
+    grid-template-columns: minmax(0, 1fr) minmax(22px, max-content);
     gap: 6px;
     padding: 5px;
   }

@@ -21,8 +21,13 @@ function pegiGameLinkStyle(rating) {
 }
 function age(value) {
   const seconds = Math.max(0, Math.round((Date.now() - new Date(value.replace(' ', 'T') + 'Z')) / 1000));
-  if (seconds < 60) return 'now'; if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`; return `${Math.floor(seconds / 86400)}d`;
+  if (seconds < 60) return 'now';
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
+  const hours = Math.floor(seconds / 3600);
+  if (hours < 24) return `${hours}h`;
+  const days = Math.floor(hours / 24);
+  const remainingHours = hours % 24;
+  return remainingHours ? `${days}d ${remainingHours}h` : `${days}d`;
 }
 function preview(content, url, kind, alt, detail = '') {
   if (!url && !detail) return content;
