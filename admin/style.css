@@ -712,7 +712,6 @@ tbody tr:last-child td {
 }
 .confirm-dialog::backdrop {
   background:#020407d9;
-  backdrop-filter:blur(2px)
 }
 .confirm-card {
   padding:12px
@@ -992,7 +991,6 @@ html:has(dialog[open]) {
 }
 .katalog-edit-dialog::backdrop {
   background:#020407d9;
-  backdrop-filter:blur(2px)
 }
 .katalog-edit-card {
   padding:14px
