@@ -306,7 +306,22 @@ try {
     {id:1,type:'announcement',title:'Latest fixture',body:'Latest',featured:true,createdAt:stamp(yesterday)},
     {id:2,type:'announcement',title:'Earlier fixture',body:'Earlier',featured:false,createdAt:stamp(earlier)}
   ]};
-  const feedHost=document.createElement('div');feedHost.dataset.activityFeed='';feedHost.dataset.activityLayout='newspaper';feedHost.dataset.activityLimit='all';document.body.append(feedHost);
+  const playUpdate = (id, username, playStatus, date=today) => ({
+    id, type:'game_status', username, playStatus, gameTitle:`Fixture Game ${id}`, createdAt:stamp(date),
+  });
+  activityPayload.entries.push(
+    ...['playing','paused','backlog','abandoned','playing','backlog'].map((status,index) => playUpdate(10+index,'TestCollector',status)),
+    ...Array.from({ length: 5 }, (_,index) => playUpdate(20+index,'CrewMate','playing')),
+    playUpdate(25,'TestCollector','playing',yesterday),
+    playUpdate(26,'TestCollector','completed'),
+    { id:27, type:'game_rating', username:'TestCollector', gameTitle:'Fixture Rating', gameRating:4, createdAt:stamp(today) },
+    { id:28, type:'level_up', username:'TestCollector', level:2, template:'{name} gained a level', createdAt:stamp(today) },
+    { id:29, type:'crew_join', username:'TestCollector', template:'{name} joined a crew', createdAt:stamp(today) },
+    ...Array.from({ length: 6 }, (_, index) => ({
+      id:30+index, type:'catalogue_contribution', username:'TestCollector', gameTitle:`Contribution ${index}`, createdAt:stamp(today),
+    })),
+  );
+  const feedHost=document.createElement('div');feedHost.dataset.activityFeed='';feedHost.dataset.activityLayout='newspaper';feedHost.dataset.activityLimit='all';feedHost.dataset.activityGrouped='true';document.body.append(feedHost);
   await activityFeed.load({force:true});
   if(mode!=='mobile'){
     check(feedHost.querySelector('.activity-newspaper-announcements')?.textContent.includes('Latest fixture'),'Latest announcement is featured despite its older date');
@@ -325,6 +340,30 @@ try {
     check(frame.scrollWidth <= frame.clientWidth + 1, 'Announcement frame fits its feed column');
   }
   check(announcementFrames[0].querySelector('legend svg'), 'Pinned announcement keeps its pin in the frame');
+  const playGroupSelector = '.activity-entry-group--play-updates';
+  const playGroup = feedHost.querySelector(playGroupSelector);
+  const playToggle = playGroup?.querySelector('button[data-activity-group-toggle]');
+  const playItems = playGroup?.querySelector('.activity-group-items');
+  check(feedHost.querySelectorAll(playGroupSelector).length === 1, 'Only the same collector with six routine updates on one day is grouped');
+  check(playItems.children.length === 6 && playItems.hidden && getComputedStyle(playItems).display === 'none', 'Six routine updates start collapsed');
+  check(!playGroup.closest('.activity-column--katalog'), 'Play updates appear in Collectors // Signal');
+  check(feedHost.querySelector('.activity-entry-group--contributions .activity-group-items').children.length === 6,
+    'Katalog contributions retain their separate group');
+  for (const selector of ['.activity-entry--game_rating','.activity-entry--level_up','.activity-entry--crew_join']) {
+    check(!feedHost.querySelector(selector).closest('.activity-entry-group'), 'Important events stay visible: '+selector);
+  }
+  check([...feedHost.querySelectorAll('.activity-entry--game_status')].some(entry =>
+    entry.textContent.includes('finished Fixture Game 26') && !entry.closest('.activity-entry-group')), 'Completions stay visible');
+  playToggle.click();
+  check(!playItems.hidden && playToggle.getAttribute('aria-expanded') === 'true'
+    && playToggle.getAttribute('aria-label').includes('Hide'), 'Play updates expand with an accessible label');
+  await activityFeed.load({ force:true });
+  const rerendered = feedHost.querySelector(playGroupSelector);
+  check(!rerendered.querySelector('.activity-group-items').hidden, 'Expanded play group survives a feed refresh');
+  check(feedHost.querySelector('.activity-entry-group--contributions .activity-group-items').hidden, 'Expanding play updates leaves contributions closed');
+  rerendered.querySelector('button[data-activity-group-toggle]').click();
+  check(rerendered.querySelector('.activity-group-items').hidden, 'Play updates can be collapsed again');
+
   const preview=document.createElement('span');preview.className='activity-preview-trigger activity-preview-trigger--avatar';
   preview.style.cssText='position:fixed;right:1px;bottom:1px';preview.innerHTML='<button>Edge player</button><span class="activity-preview-profile"><b>LV 10</b><small>Collector</small></span>';
   feedHost.append(preview);preview.querySelector('button').focus();preview.dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));

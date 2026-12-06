@@ -104,35 +104,48 @@ function dayLabel(value) {
   if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
   return new Intl.DateTimeFormat(UI_LOCALE, { weekday: 'short', day: 'numeric', month: 'short', year: date.getFullYear() === today.getFullYear() ? undefined : 'numeric' }).format(date);
 }
-const CONTRIBUTION_COLLAPSE_THRESHOLD = 6;
+const ACTIVITY_COLLAPSE_THRESHOLD = 6;
+const ROUTINE_PLAY_STATUSES = new Set(['backlog', 'playing', 'paused', 'abandoned']);
 const SIGNAL_MOBILE_QUERY = '(max-width: 760px)';
 const KATALOG_ACTIVITY_TYPES = new Set(['catalogue_contribution']);
 function activityLane(entry) {
   if (entry.type === 'announcement') return entry.featured ? 'announcement' : 'katalog';
   return KATALOG_ACTIVITY_TYPES.has(entry.type) ? 'katalog' : 'collector';
 }
-function contributionGroup(entry, entries, id, groupKey) {
+function collapsibleKind(entry) {
+  if (entry.type === 'catalogue_contribution') return 'contributions';
+  if (entry.type === 'game_status' && ROUTINE_PLAY_STATUSES.has(entry.playStatus)) return 'play-updates';
+  return null;
+}
+function activityGroup(entries, id, key, kind) {
+  const entry = entries[0];
   const count = entries.length;
-  const username = escapeHtml(entry.username);
-  return `<section class="activity-contribution-group">
-    <div class="activity-group-summary">${userLabel(entry)}<button type="button" class="activity-group-toggle" data-activity-group-toggle="${id}" data-activity-group-key="${escapeHtml(groupKey)}" aria-controls="${id}" aria-expanded="false" aria-label="Show ${username}'s ${count} contributed games"><span class="activity-group-chevron" aria-hidden="true">▶</span><span class="activity-group-count">contributed ${count} game${count === 1 ? '' : 's'}</span></button></div>
+  const contributions = kind === 'contributions';
+  const description = escapeHtml(`${entry.username}'s ${count} ${contributions ? 'contributed games' : 'play updates'}`);
+  const summary = contributions ? `contributed ${count} games` : `made ${count} play updates`;
+  return `<section class="activity-entry-group activity-entry-group--${kind}">
+    <div class="activity-group-summary">${userLabel(entry)}<button type="button" class="activity-group-toggle" data-activity-group-toggle="${id}" data-activity-group-key="${escapeHtml(key)}" data-activity-group-description="${description}" aria-controls="${id}" aria-expanded="false" aria-label="Show ${description}"><span class="activity-group-chevron" aria-hidden="true">▶</span><span class="activity-group-count">${summary}</span></button></div>
     <div class="activity-group-items" id="${id}" hidden>${entries.map(card).join('')}</div>
   </section>`;
 }
-function collapseContributions(entries, dayIndex, dayKey, idPrefix = 'activity') {
-  const byUser = new Map();
+function collapseActivity(entries, dayIndex, dayKey, idPrefix) {
+  const groups = new Map();
+  const entryGroups = new Map();
   for (const entry of entries) {
-    if (entry.type !== 'catalogue_contribution') continue;
-    const group = byUser.get(entry.username) || []; group.push(entry); byUser.set(entry.username, group);
+    const kind = collapsibleKind(entry);
+    if (!kind || !entry.username) continue;
+    const key = JSON.stringify([dayKey, kind, entry.username]);
+    const group = groups.get(key) || { key, kind, entries: [] };
+    group.entries.push(entry);
+    groups.set(key, group);
+    entryGroups.set(entry, group);
   }
-  const collapsed = new Set([...byUser.values()].filter(group => group.length >= CONTRIBUTION_COLLAPSE_THRESHOLD).flat());
-  const rendered = new Set(); let groupIndex = 0;
+  let groupIndex = 0;
   return entries.map(entry => {
-    if (!collapsed.has(entry)) return card(entry);
-    const group = byUser.get(entry.username);
-    if (rendered.has(group)) return '';
-    rendered.add(group);
-    return contributionGroup(entry, group, `${idPrefix}-contributions-${dayIndex}-${groupIndex++}`, `${dayKey}:${entry.username}`);
+    const group = entryGroups.get(entry);
+    if (!group || group.entries.length < ACTIVITY_COLLAPSE_THRESHOLD) return card(entry);
+    if (entry !== group.entries[0]) return '';
+    return activityGroup(group.entries, `${idPrefix}-group-${dayIndex}-${groupIndex++}`, group.key, group.kind);
   }).join('');
 }
 function groupedCards(entries, idPrefix = 'activity') {
@@ -142,7 +155,7 @@ function groupedCards(entries, idPrefix = 'activity') {
     const group = groups.get(key) || { key, label: dayLabel(entry.createdAt), entries: [] };
     group.entries.push(entry); groups.set(key, group);
   }
-  return [...groups.values()].map((group, index) => `<section class="activity-day"><h3>${escapeHtml(group.label)}</h3><div>${collapseContributions(group.entries, index, group.key, idPrefix)}</div></section>`).join('');
+  return [...groups.values()].map((group, index) => `<section class="activity-day"><h3>${escapeHtml(group.label)}</h3><div>${collapseActivity(group.entries, index, group.key, idPrefix)}</div></section>`).join('');
 }
 function laneMarkup(entries, lane, heading, description) {
   const laneEntries = entries.filter(entry => activityLane(entry) === lane);
@@ -173,7 +186,7 @@ export function createActivityFeed() {
       if (!list) return;
       list.hidden = !expanded;
       toggle.setAttribute('aria-expanded', String(expanded));
-      toggle.setAttribute('aria-label', `${expanded ? 'Hide' : 'Show'} contributed games`);
+      toggle.setAttribute('aria-label', `${expanded ? 'Hide' : 'Show'} ${toggle.dataset.activityGroupDescription}`);
     });
   }
   function bindInteractions(host) {

@@ -230,8 +230,8 @@ test('Kat·a·log Signal is a modular public feed with a global account privacy 
   assert.match(read('public/js/community/activity-feed.js'), /mobileLayout\.addEventListener\('change', refreshLayout\)/);
   assert.match(read('public/js/community/activity-feed.js'), /mobileLayout\.removeEventListener\('change', refreshLayout\)/);
   assert.doesNotMatch(read('public/js/community/activity-feed.js'), /activity-mobile-stream/);
-  assert.match(read('public/js/community/activity-feed.js'), /const CONTRIBUTION_COLLAPSE_THRESHOLD = 6/);
-  assert.match(read('public/js/community/activity-feed.js'), /function collapseContributions\(entries, dayIndex, dayKey, idPrefix/);
+  assert.match(read('public/js/community/activity-feed.js'), /const ACTIVITY_COLLAPSE_THRESHOLD = 6/);
+  assert.match(read('public/js/community/activity-feed.js'), /function collapseActivity\(entries, dayIndex, dayKey, idPrefix/);
   assert.match(read('public/js/community/activity-feed.js'), /activity-group-chevron/);
   assert.match(read('public/js/community/activity-feed.js'), /data-activity-group-key/);
   assert.match(read('public/js/community/activity-feed.js'), /const expandedKeys = new Set/);
@@ -250,7 +250,7 @@ test('Kat·a·log Signal is a modular public feed with a global account privacy 
   assert.match(read('public/js/community/activity-feed.js'), /body\.pinned/);
   assert.match(read('public/js/community/activity-feed.js'), /function pinnedCard\(entry\)/);
   assert.match(read('public/css/activity.css'), /\.activity-pinned-card/);
-  assert.match(read('public/css/activity.css'), /\.activity-contribution-group/);
+  assert.match(read('public/css/activity.css'), /\.activity-entry-group/);
   assert.match(read('public/js/community/announcement-format.js'), /formatAnnouncementBody/);
   assert.match(read('admin/index.html'), /data-tab="announcements"/);
   assert.match(read('admin/index.html'), /id="announcement-form"/);
