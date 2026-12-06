@@ -44,6 +44,15 @@ function cardRatingControl(game) {
   return `<div class="rating-field card-rating-field"><div class="rating-picker card-rating-picker" data-card-rating="${value}" role="group" aria-label="Your rating: ${label}">${stars}<output>${label}</output></div></div>`;
 }
 
+function cardRatingAverage(game) {
+  if (!game.ratingCount) return '';
+  const scope = game.ratingScope === 'app' ? 'App' : 'Crew';
+  const score = Number(game.ratingAverage).toFixed(1);
+  const count = game.ratingCount;
+  const detail = `${scope} average: ${score} out of 5 from ${count} rating${count === 1 ? '' : 's'}`;
+  return `<small class="game-card-average" aria-label="${detail}">${scope} avg. ${score} / 5</small>`;
+}
+
 function paintCardRating(picker, value, preview = false) {
   const rating = ratingValue(value); const label = rating == null ? 'Not rated' : `${rating.toFixed(1)} / 5`;
   picker.classList.toggle('previewing', preview); picker.setAttribute('aria-label', `${preview ? 'Rating preview' : 'Your rating'}: ${label}`);
@@ -73,8 +82,10 @@ function gameCard(game) {
     <h3 class="game-title">${escapeHtml(game.title)}</h3><div class="game-meta${meta ? ' themed-tooltip' : ''}"${meta ? ` data-tooltip="${escapeHtml(meta)}" tabindex="0"` : ''}>${escapeHtml(meta || mediaFormatLabel(game, labels))}</div>
     <div class="badges">${badge(game.pegi ? `PEGI ${game.pegi}` : 'Unrated', pegiClass)}${descriptorBadges}${badge(labels[game.ownership], game.ownership)}${badge(labels[game.playStatus], game.playStatus)}${game.favorite ? badge('Favorite') : ''}${coverCredit(game.coverSource)}</div>
     ${cardTimes(game, escapeHtml)}
-    ${game.ratingCount ? `<small class="crew-rating-average">${game.ratingScope === 'app' ? 'App' : 'Crew'} avg. ${Number(game.ratingAverage).toFixed(1)} / 5 · ${game.ratingCount} rating${game.ratingCount===1?'':'s'}</small>` : ''}
-    ${cardRatingControl(game)}<div class="card-actions"><button type="button" class="edit-button" data-action="edit">Edit details</button>${quick}</div>
+    ${cardRatingControl(game)}
+    <div class="card-actions game-card-actions">
+      <button type="button" class="edit-button" data-action="edit">Edit details</button>${cardRatingAverage(game)}${quick}
+    </div>
   </article>`;
 }
 

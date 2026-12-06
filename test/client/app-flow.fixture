@@ -116,6 +116,16 @@ try {
   check(cardRating.scrollWidth <= cardRating.clientWidth + 1, 'Card rating text fits its control');
   check(getComputedStyle(cardRating.querySelector('output')).whiteSpace === 'nowrap', 'Rating score stays on one line');
   check(!cardRating.querySelector('.card-rating-inline-label'), 'Card rating omits the redundant visible label');
+  const { gameCard } = await import('/js/library/cards.js');
+  const unratedGame = { ...games[0], rating: null, ratingScope: 'crew', ratingCount: 0 };
+  const ratingProbe = document.createElement('div');
+  cardRating.closest('.game-card').after(ratingProbe);
+  ratingProbe.innerHTML = gameCard(unratedGame);
+  const heightBeforeRating = ratingProbe.firstElementChild.getBoundingClientRect().height;
+  ratingProbe.innerHTML = gameCard({ ...unratedGame, rating: 3, ratingAverage: 3, ratingCount: 1 });
+  check(ratingProbe.firstElementChild.getBoundingClientRect().height === heightBeforeRating, 'First crew rating leaves the card height unchanged');
+  check(ratingProbe.querySelector('.game-card-actions .game-card-average').textContent === 'Crew avg. 3.0 / 5', 'Crew average stays beside the card actions');
+  ratingProbe.remove();
   if (matchMedia('(max-width: 520px)').matches) {
     check(textSize('#account-current-password') >= 16, 'Mobile profile input avoids browser focus zoom');
   }

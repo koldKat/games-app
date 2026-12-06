@@ -611,6 +611,27 @@ body {
 .card-actions button {
   font-size: 10px;
 }
+.game-card-actions {
+  align-items: center;
+}
+.game-card-actions button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.game-card-average + .quick-button {
+  margin-left: 0;
+}
+.game-card-average {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .card-rating-field {
   margin-top: 8px;
 }

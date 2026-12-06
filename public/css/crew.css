@@ -54,12 +54,6 @@
   border-color: #69c99a;
   background: #14372c;
 }
-.crew-rating-average {
-  display: inline-block;
-  color: var(--muted);
-  font-size: 11px;
-  margin-bottom: 4px;
-}
 @media (max-width: 480px) {
   .crew-invite-row {
     align-items: stretch;
