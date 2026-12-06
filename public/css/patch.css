@@ -9,7 +9,6 @@
 }
 .patch-dialog::backdrop {
   background:rgb(2 6 9 / 82%);
-  backdrop-filter:blur(4px);
 }
 .patch-card {
   max-height:80dvh;

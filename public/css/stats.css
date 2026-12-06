@@ -7,7 +7,6 @@
 }
 .stats-dialog::backdrop {
   background: #020706d9;
-  backdrop-filter: blur(4px);
 }
 .stats-card {
   display: flex;

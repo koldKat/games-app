@@ -782,7 +782,6 @@ dialog {
 }
 dialog::backdrop {
   background: #020407dd;
-  backdrop-filter: blur(2px);
 }
 .modal-card {
   background: #0b1017;
@@ -1550,7 +1549,6 @@ dialog::backdrop {
     border-radius:6px;
     background:#08120ff2;
     box-shadow:0 6px 20px #000a;
-    backdrop-filter:blur(7px)
   }
   .top-actions .header-community-actions .button,.header-community-actions.mobile-action-dock .button {
     flex:0 0 36px;

@@ -679,7 +679,6 @@
 }
 .katalog-game-dialog::backdrop {
   background: rgba(2,5,8,.8);
-  backdrop-filter: blur(4px);
 }
 .katalog-game-dialog-card>header {
   position: sticky;

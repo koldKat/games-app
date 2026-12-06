@@ -656,7 +656,6 @@ dialog {
 }
 dialog::backdrop {
   background: #171923aa;
-  backdrop-filter: blur(4px);
 }
 .modal-card {
   background: #faf9f5;
