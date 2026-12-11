@@ -16,6 +16,17 @@ const cache = new Map();
 let session = null;
 let queue = Promise.resolve();
 
+class HltbSessionError extends Error {}
+
+async function readJson(response) {
+  try {
+    return await response.json();
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    throw new HltbSessionError('HowLongToBeat returned an unexpected response. Try again shortly.', { cause: error });
+  }
+}
+
 function normalize(value) {
   return String(value || '').replace(/[™®©]/g, '').normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase()
     .replace(/&/g, ' and ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
@@ -45,8 +56,8 @@ async function request(url, options = {}) {
 
 async function createSession() {
   const headers = { 'User-Agent': USER_AGENT, Referer: `${BASE_URL}/` };
-  const auth = await (await request(`${BASE_URL}${SEARCH_PATH}/init?t=${Date.now()}`, { headers })).json();
-  if (!auth.token) throw new Error('HLTB authentication is temporarily unavailable.');
+  const auth = await readJson(await request(`${BASE_URL}${SEARCH_PATH}/init?t=${Date.now()}`, { headers }));
+  if (!auth?.token) throw new HltbSessionError('HLTB authentication is temporarily unavailable.');
   return { at: Date.now(), path: SEARCH_PATH, token: auth.token };
 }
 
@@ -76,7 +87,7 @@ function parseGame(game, query) {
   };
 }
 
-async function fetchSearch(title, retry = true) {
+async function fetchSearch(title) {
   const auth = await activeSession();
   const payload = {
     searchType: 'games', searchTerms: title.split(/\s+/), searchPage: 1, size: 20,
@@ -87,16 +98,34 @@ async function fetchSearch(title, retry = true) {
   };
   const response = await fetch(`${BASE_URL}${auth.path}`, {
     method: 'POST', signal: AbortSignal.timeout(TIMEOUT_MS),
-    headers: { 'Content-Type': 'application/json', Accept: '*/*', 'User-Agent': USER_AGENT,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': USER_AGENT,
       Referer: `${BASE_URL}/`, Origin: BASE_URL, 'x-auth-token': String(auth.token),
     },
     body: JSON.stringify(payload),
   });
-  if ((response.status === 401 || response.status === 403) && retry) { session = null; return fetchSearch(title, false); }
+  if (response.status === 401 || response.status === 403) {
+    throw new HltbSessionError(`HLTB returned HTTP ${response.status}.`);
+  }
   if (!response.ok) throw new Error(`HLTB returned HTTP ${response.status}.`);
-  const body = await response.json();
-  return (Array.isArray(body.data) ? body.data : []).map(game => parseGame(game, title))
+  const body = await readJson(response);
+  return (Array.isArray(body?.data) ? body.data : []).map(game => parseGame(game, title))
     .filter(game => game.id && game.title).sort((left, right) => right.similarity - left.similarity).slice(0, RESULT_LIMIT);
+}
+
+async function searchWithSessionRetry(title) {
+  try {
+    return await fetchSearch(title);
+  } catch (error) {
+    if (!(error instanceof HltbSessionError)) throw error;
+    session = null;
+  }
+
+  try {
+    return await fetchSearch(title);
+  } catch (error) {
+    if (error instanceof HltbSessionError) session = null;
+    throw error;
+  }
 }
 
 async function search(title) {
@@ -104,7 +133,7 @@ async function search(title) {
   if (clean.length < TITLE_LOOKUP_MIN_LENGTH) throw new Error('Type at least two characters.');
   const key = normalize(clean); const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.results;
-  const run = queue.catch(() => {}).then(() => fetchSearch(clean));
+  const run = queue.catch(() => {}).then(() => searchWithSessionRetry(clean));
   queue = run.then(() => undefined, () => undefined);
   const results = await run;
   // Empty responses may be transient; cache only successful matches.
