@@ -802,15 +802,9 @@ tbody tr:last-child td {
   color:#695f62;
   background:#171315
 }
-.themed-tooltip {
-  position:relative
-}
-.themed-tooltip::after {
-  content:attr(data-tooltip);
-  position:absolute;
+.admin-country-tooltip {
+  position:fixed;
   z-index:30;
-  bottom:calc(100% + 6px);
-  left:50%;
   width:max-content;
   max-width:min(260px,calc(100vw - 24px));
   padding:6px 8px;
@@ -822,17 +816,7 @@ tbody tr:last-child td {
   font-size:10px;
   font-weight:400;
   line-height:1.25;
-  opacity:0;
   pointer-events:none;
-  transform:translate(-50%,3px);
-  transition:opacity .12s ease,transform .12s ease;
-  visibility:hidden;
-  white-space:normal
-}
-.themed-tooltip:hover::after,.themed-tooltip:focus-visible::after {
-  opacity:1;
-  transform:translate(-50%,0);
-  visibility:visible
 }
 html:has(dialog[open]) {
   overflow:hidden;

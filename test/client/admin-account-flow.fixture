@@ -3,7 +3,7 @@ const nativeFetch=window.fetch.bind(window);
 const check=(condition,message)=>{if(!condition)throw new Error(message);};
 const waitFor=async condition=>{for(let i=0;i<100;i++){if(condition())return;await new Promise(r=>setTimeout(r,20));}throw new Error('Admin interaction timed out');};
 let saved=0;
-let account={id:1,username:'PlayerOne',email:'player@example.com',badges:[],sidekick:false,protected:false,publicProfile:false,hideFromActivity:false,daysInactive:0,games:2,covered:2,activeSessions:1};
+let account={id:1,username:'PlayerOne',email:'player@example.com',badges:[],sidekick:false,protected:false,publicProfile:false,hideFromActivity:false,daysInactive:0,games:2,covered:2,activeSessions:1,country:'GB',city:'London'};
 window.fetch=async(target,options={})=>{
  if(!String(target).startsWith('/api/'))return nativeFetch(target,options);
  if(options.method==='PATCH'){saved++;account={...account,...JSON.parse(options.body)};}
@@ -11,6 +11,23 @@ window.fetch=async(target,options={})=>{
 };
 try{
  const {loadAccounts}=await import('/admin/js/accounts.js');await loadAccounts();
+ document.querySelectorAll('.panel').forEach(panel=>panel.classList.toggle('active',panel.id==='panel-accounts'));
+ const flag=document.querySelector('.geo-flag');
+ const countryTooltip=document.querySelector('.admin-country-tooltip');
+ flag.dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));
+ const tip=countryTooltip.getBoundingClientRect();
+ const position=flag.getBoundingClientRect();
+ check(!countryTooltip.hidden&&countryTooltip.textContent==='United Kingdom','Hover reveals the full country name');
+ check(countryTooltip.parentElement===document.body&&tip.bottom<position.top,'Country tooltip sits outside the scrolling table, above the flag');
+ countryTooltip.style.pointerEvents='auto';
+ check(document.elementFromPoint(tip.left+tip.width/2,tip.top+tip.height/2)===countryTooltip,'The Accounts header cannot cover the country tooltip');
+ countryTooltip.style.pointerEvents='';
+ flag.dispatchEvent(new PointerEvent('pointerout',{bubbles:true}));
+ check(countryTooltip.hidden,'Leaving the flag hides the tooltip');
+ flag.focus();
+ check(!countryTooltip.hidden,'Keyboard focus reveals the country tooltip');
+ flag.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+ check(countryTooltip.hidden,'Escape dismisses the tooltip');
  const cell=document.querySelector('.accounts-actions');check(cell.children.length===1&&cell.textContent==='Details','Account rows contain only Details');
  cell.querySelector('button').click();await waitFor(()=>document.querySelector('#account-edit-dialog').open);
  const form=document.querySelector('#account-edit-form');check(form.elements.email.value==='player@example.com','Details loads editable fields');

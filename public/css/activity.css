@@ -30,6 +30,10 @@
   border: 1px solid #234039;
   background: #07120fbb;
 }
+.activity-entry--join {
+  border-color: #3e617f;
+  background: #142638;
+}
 .activity-entry p {
   margin: 0;
   color: #acbeb9;
@@ -39,6 +43,37 @@
 .activity-entry b, .activity-entry em {
   color: #72e5c9;
   font-style: normal;
+}
+/* Color the action independently of player, game and platform labels. */
+.activity-action--backlog {
+  color: #b6a3e6;
+}
+.activity-action--playing {
+  color: #72d9f0;
+}
+.activity-action--completed {
+  color: #8ed98b;
+}
+.activity-action--paused {
+  color: #e8ab70;
+}
+.activity-action--abandoned {
+  color: #ef9296;
+}
+.activity-action--status {
+  color: #b6c4ce;
+}
+.activity-action--rated {
+  color: #efa8d3;
+}
+.activity-action--join {
+  color: #a4bbfd;
+}
+.activity-action--crew_join {
+  color: #9dc9a8;
+}
+.activity-action--level_up {
+  color: #f1c65a;
 }
 .activity-game-score {
   font-size: 1.3225em;

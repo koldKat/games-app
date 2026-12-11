@@ -3,6 +3,44 @@ import { api, button, cell, emptyRow, formatDate, geoLocation } from './core.js'
 
 const ACCOUNT_COLUMN_COUNT = 12;
 const STALE_AFTER_DAYS = 30;
+const accountsBody = document.getElementById('accounts-body');
+const countryTooltip = document.createElement('span');
+countryTooltip.className = 'admin-country-tooltip';
+countryTooltip.setAttribute('aria-hidden', 'true');
+countryTooltip.hidden = true;
+document.body.append(countryTooltip);
+
+function hideCountryTooltip() {
+  countryTooltip.hidden = true;
+}
+
+function showCountryTooltip(event) {
+  const flag = event.target.closest('.geo-flag');
+  if (!flag) return;
+  const anchor = flag.getBoundingClientRect();
+  const gap = 6;
+  const margin = 8;
+  countryTooltip.textContent = flag.alt;
+  countryTooltip.hidden = false;
+  const { offsetWidth, offsetHeight } = countryTooltip;
+  const maxLeft = document.documentElement.clientWidth - offsetWidth - margin;
+  const centeredLeft = anchor.left + (anchor.width - offsetWidth) / 2;
+  const above = anchor.top - offsetHeight - gap;
+  countryTooltip.style.left = `${Math.max(margin, Math.min(centeredLeft, maxLeft))}px`;
+  countryTooltip.style.top = `${above < margin ? anchor.bottom + gap : above}px`;
+}
+
+accountsBody.addEventListener('pointerover', showCountryTooltip);
+accountsBody.addEventListener('pointerout', event => {
+  if (event.target.closest('.geo-flag')) hideCountryTooltip();
+});
+accountsBody.addEventListener('focusin', showCountryTooltip);
+accountsBody.addEventListener('focusout', hideCountryTooltip);
+window.addEventListener('scroll', hideCountryTooltip, { capture: true, passive: true });
+window.addEventListener('resize', hideCountryTooltip);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') hideCountryTooltip();
+});
 
 function inactiveLabel(days) {
   if (days === 0) return 'Today';
@@ -25,7 +63,9 @@ function renderAccount(body, account) {
 }
 
 export async function loadAccounts() {
-  const body = document.getElementById('accounts-body'); body.replaceChildren();
+  hideCountryTooltip();
+  const body = accountsBody;
+  body.replaceChildren();
   try {
     const accounts = await api('GET', '/api/admin/accounts');
     if (!accounts.length) return emptyRow(body, ACCOUNT_COLUMN_COUNT, 'No accounts.');

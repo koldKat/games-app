@@ -59,6 +59,9 @@ const GAME_STATUS_PHRASES = Object.freeze({
   paused: 'paused {game}',
   abandoned: 'abandoned {game}',
 });
+function actionText(kind, text) {
+  return `<span class="activity-action activity-action--${kind}">${text}</span>`;
+}
 function phrase(entry) {
   const user = userLabel(entry);
   if (['catalogue_contribution', 'game_rating', 'game_status'].includes(entry.type)) {
@@ -70,15 +73,24 @@ function phrase(entry) {
     const platform = entry.gamePlatform ? `<span class="activity-platform-tag ${platformThemeClass(entry.gamePlatform)}">${escapeHtml(platformDisplayName(entry.gamePlatform))}</span>` : '';
     if (entry.type === 'game_rating') {
       const score = Number(entry.gameRating);
-      return `${user} rated ${game}${platform} <span class="rating-stars activity-game-score" role="img" aria-label="${score} out of 5 stars">${ratingStars(score)}</span>`;
+      return `${user} ${actionText('rated', 'rated')} ${game}${platform} <span class="rating-stars activity-game-score" role="img" aria-label="${score} out of 5 stars">${ratingStars(score)}</span>`;
     }
     if (entry.type === 'game_status') {
-      const message = GAME_STATUS_PHRASES[entry.playStatus] || 'updated their play status for {game}';
-      return `${user} ${message.replace('{game}', () => game + platform)}`;
+      const status = Object.hasOwn(GAME_STATUS_PHRASES, entry.playStatus) ? entry.playStatus : 'status';
+      const message = GAME_STATUS_PHRASES[status] || 'updated their play status for {game}';
+      const [before, after] = message.split('{game}');
+      const suffix = after && ` ${actionText(status, after.trim())}`;
+      return `${user} ${actionText(status, before.trim())} ${game}${platform}${suffix}`;
     }
     return `${user} contributed ${game}${platform} to the Kat·a·log.`;
   }
-  const base = escapeHtml(entry.template || '').replaceAll('{name}', user).replaceAll('{level}', escapeHtml(entry.level));
+  const template = escapeHtml(entry.template || '');
+  const themed = ['join', 'crew_join', 'level_up'].includes(entry.type);
+  const base = template.split(/({name})/).map(part => {
+    if (part === '{name}') return user;
+    const message = part.replaceAll('{level}', escapeHtml(entry.level));
+    return themed && message.trim() ? actionText(entry.type, message) : message;
+  }).join('');
   if (entry.type === 'level_up' && entry.titleGained) return `${base} <em>New title: ${escapeHtml(entry.title)}.</em>`;
   return base;
 }

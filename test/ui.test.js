@@ -867,7 +867,7 @@ test('mobile always uses the card view and browser-native tooltips are not used'
   assert.match(html, /id="grid-view" data-tooltip="Show cover art and details in a card grid\."/);
   assert.match(html, /id="list-view" data-tooltip="Fit more games on screen in compact rows\."/);
   assert.match(readPublicCss(), /\.themed-tooltip::after\{content:attr\(data-tooltip\)/);
-  assert.match(readCss('admin/style.css'), /\.themed-tooltip::after\{content:attr\(data-tooltip\)/);
+  assert.match(readCss('admin/style.css'), /\.admin-country-tooltip\{position:fixed/);
   assert.doesNotMatch(application, /element\.title\s*=/);
   assert.doesNotMatch(patch, /button\.title\s*=/);
   assert.doesNotMatch(accounts, /(?:lock|remove)\.title\s*=/);

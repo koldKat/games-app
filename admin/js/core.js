@@ -29,10 +29,14 @@ export function geoLocation(country, city) {
   if (!country && !city) return document.createTextNode('//');
   const location = document.createElement('span'); location.className = 'geo-location';
   if (country) {
-    const flagHint = document.createElement('span'); flagHint.className = 'themed-tooltip geo-flag';
-    flagHint.dataset.tooltip = countryName(country);
-    const flag = document.createElement('img'); flag.src = `https://flagcdn.com/w20/${String(country).toLowerCase()}.png`;
-    flag.width = 20; flag.height = 15; flag.alt = ''; flagHint.append(flag); location.append(flagHint);
+    const flag = document.createElement('img');
+    flag.className = 'geo-flag';
+    flag.src = `https://flagcdn.com/w20/${String(country).toLowerCase()}.png`;
+    flag.width = 20;
+    flag.height = 15;
+    flag.alt = countryName(country);
+    flag.tabIndex = 0;
+    location.append(flag);
   }
   if (city) { const label = document.createElement('span'); label.textContent = city; location.append(label); }
   return location;
