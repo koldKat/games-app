@@ -401,6 +401,10 @@ try {
     check(feedHost.querySelector('.activity-column--katalog')?.textContent.includes('Latest fixture'),'Replaced announcement moves into Updates');
   }
   check(feedHost.querySelector('.activity-entry--announcement')?.textContent.includes('Replacement fixture'),'Latest announcement leads desktop and mobile feeds');
+  activityPayload.entries[0].featured=false;
+  activityPayload.entries.unshift({id:4,type:'announcement',title:'Reconnect fixture',body:'Missed while offline',featured:true,createdAt:stamp(today)});
+  activitySources.at(-1).dispatchEvent(new Event('open'));
+  await waitFor(()=>feedHost.textContent.includes('Reconnect fixture'),'Signal catches up after its SSE connection reopens');
   feedHost.remove();
   const { state } = await import('/js/core/runtime.js');
   state.stopEvents?.(); activityFeed.stop();

@@ -257,8 +257,19 @@ export function createActivityFeed() {
   function start() {
     scheduleRollover();
     if (!layoutListening) { mobileLayout.addEventListener('change', refreshLayout); layoutListening = true; }
-    void load(); source?.close(); source = new EventSource('/api/activity/stream');
-    source.addEventListener('activity-changed', () => { clearTimeout(refreshTimer); refreshTimer = setTimeout(() => void load({ force: true }), UI_TIMING.signalRefreshDebounceMs); });
+    void load();
+    source?.close();
+    const stream = new EventSource('/api/activity/stream');
+    source = stream;
+    function scheduleRefresh() {
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(async () => {
+        await loading;
+        if (source === stream) void load({ force: true });
+      }, UI_TIMING.signalRefreshDebounceMs);
+    }
+    stream.addEventListener('open', scheduleRefresh);
+    stream.addEventListener('activity-changed', scheduleRefresh);
   }
   return { start, stop: () => {
     clearTimeout(rolloverTimer);rolloverTimer=null;
