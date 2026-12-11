@@ -38,6 +38,27 @@ async function run() {
       const session = result.headers.get('set-cookie'); if (session) cookie = session.split(';')[0];
       return result;
     }
+    const publicHeaders = { 'X-Real-IP': '203.0.113.8', Accept: 'text/html' };
+    for (const target of ['/admin', '/admin/', '/missing-page', '/game/unlisted-title', '/forum/c/unlisted-board', '/forum/thread/999999']) {
+      const result = await fetch(origin + target, { headers: publicHeaders });
+      assert.equal(result.status, 404, target);
+      assert.match(result.headers.get('content-type'), /text\/html/);
+      assert.equal(result.headers.get('x-robots-tag'), 'noindex');
+      const html = await result.text();
+      assert.match(html, /class="error-message">[^<]+/);
+      assert.match(html, /href="\/">← Back to GameKat/);
+      assert.doesNotMatch(html, /Localhost only|IDENTITY CONTROL/);
+    }
+    const blockedApi = await fetch(origin + '/api/admin/accounts', { headers: publicHeaders });
+    assert.equal(blockedApi.status, 404);
+    assert.deepEqual(await blockedApi.json(), { error: 'Not found.' });
+    const blockedHead = await fetch(origin + '/admin', { method: 'HEAD', headers: publicHeaders });
+    assert.equal(blockedHead.status, 404);
+    assert.equal(await blockedHead.text(), '');
+    const missingScript = await fetch(origin + '/js/missing.js', { headers: { 'Sec-Fetch-Dest': 'script' } });
+    assert.equal(missingScript.status, 404);
+    assert.deepEqual(await missingScript.json(), { error: 'Not found.' });
+    assert.equal((await request('/css/not-found.css')).status, 200);
     assert.equal((await request('/api/auth/me')).status, 401);
     assert.equal((await request('/api/crew')).status, 401);
     assert.equal((await request('/api/config')).status, 200);

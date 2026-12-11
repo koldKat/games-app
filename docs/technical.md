@@ -524,7 +524,7 @@ The add route accepts only collection and media-format choices. The server suppl
 
 ### Local administrator API
 
-The admin interface is available at `http://127.0.0.1:3005/admin/`. It is intentionally not an account role. A request is accepted only when the TCP peer is loopback. If nginx-style `X-Real-IP` or `X-Forwarded-For` headers are present, the first reported client must also be loopback. This prevents the public reverse proxy from exposing admin merely because it connects to Node locally.
+The admin interface is available at `http://127.0.0.1:3005/admin/`. It is intentionally not an account role. A request is accepted only when the TCP peer is loopback. If nginx-style `X-Real-IP` or `X-Forwarded-For` headers are present, the first reported client must also be loopback. This prevents the public reverse proxy from exposing admin merely because it connects to Node locally. Denied browser requests use the same themed HTTP 404 page as other missing pages. Denied admin API requests return a JSON 404.
 
 | Method | Route | Purpose |
 |---|---|---|

@@ -1,5 +1,6 @@
 'use strict';
 
+const { sendNotFoundPage } = require("./http/not-found");
 const forum = require('./forum-data');
 const { renderIndex, renderCategory, renderThread } = require('./forum-pages');
 const { readJson, securityHeaders } = require('./katalog-routes');
@@ -22,10 +23,18 @@ function createForumRoutes({ auth, progression, katalog, events, showcaseCovers 
       const context = pageContext(auth, request, progression, katalog, showcaseCovers); send(response, 200, 'text/html; charset=utf-8', renderIndex({ ...context, categories: forum.categories(), recent: forum.recentThreads() })); return true;
     }
     if (request.method === 'GET' && categoryMatch) {
-      const context = pageContext(auth, request, progression, katalog, showcaseCovers); const item = forum.category(categoryMatch[1]); send(response, item ? 200 : 404, 'text/html; charset=utf-8', renderCategory({ ...context, category: item, categories: forum.categories(), threads: item ? forum.threads(item.id) : [] })); return true;
+      const item = forum.category(categoryMatch[1]);
+      if (!item) { sendNotFoundPage(request, response); return true; }
+      const context = pageContext(auth, request, progression, katalog, showcaseCovers);
+      send(response, 200, "text/html; charset=utf-8", renderCategory({ ...context, category: item, categories: forum.categories(), threads: forum.threads(item.id) }));
+      return true;
     }
     if (request.method === 'GET' && threadMatch) {
-      const context = pageContext(auth, request, progression, katalog, showcaseCovers); const data = forum.thread(threadMatch[1]); send(response, data ? 200 : 404, 'text/html; charset=utf-8', renderThread({ ...context, data })); return true;
+      const item = forum.thread(threadMatch[1]);
+      if (!item) { sendNotFoundPage(request, response); return true; }
+      const context = pageContext(auth, request, progression, katalog, showcaseCovers);
+      send(response, 200, "text/html; charset=utf-8", renderThread({ ...context, data: item }));
+      return true;
     }
     if (request.method === 'GET' && url.pathname === '/api/forum/stream') { events.subscribePublicForum(request, response); return true; }
     if (request.method === 'GET' && url.pathname === '/api/forum/categories') { sendJson(response, 200, { categories: forum.categories() }); return true; }

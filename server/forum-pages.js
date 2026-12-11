@@ -84,7 +84,6 @@ function renderIndex({ categories, recent, user, progress, coverUrls = [] }) {
     content: forumMain(content) });
 }
 function renderCategory({ category, threads, categories, user, progress, coverUrls = [] }) {
-  if (!category) return renderNotFound({ user, progress, coverUrls });
   const description = `${category.name} discussions in the public Game Kat·a·log forum.`;
   const action = user ? '<button class="forum-action" type="button" data-forum-new-thread>Start a thread</button>' : '<a class="forum-action" href="/">Sign in to contribute</a>';
   const content = [
@@ -133,7 +132,6 @@ function replyComposer(user, locked) {
 </form>`;
 }
 function renderThread({ data, user, progress, coverUrls = [] }) {
-  if (!data) return renderNotFound({ user, progress, coverUrls });
   const { thread, posts } = data;
   const description = `${thread.title} // a Game Kat·a·log forum discussion.`;
   const content = [
@@ -144,6 +142,5 @@ function renderThread({ data, user, progress, coverUrls = [] }) {
   return shell({ title: `${thread.title} // Game Kat·a·log Forum`, description, canonical: `${SITE_URL}/forum/thread/${thread.id}`, user, progress, coverUrls, type: 'DiscussionForumPosting',
     content: forumMain(content, ` data-forum-thread-id="${thread.id}"`) });
 }
-function renderNotFound({ user, progress, coverUrls }) { return shell({ title: 'Forum page not found // Game Kat·a·log', description: 'The requested forum page could not be found.', canonical: `${SITE_URL}/forum`, user, progress, coverUrls, content: '<main class="katalog-main forum-main"><section class="forum-empty"><strong>That forum page does not exist.</strong><a href="/forum">Back to the forum</a></section></main>' }); }
 
 module.exports = { renderIndex, renderCategory, renderThread };

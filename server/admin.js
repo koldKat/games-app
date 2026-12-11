@@ -1,3 +1,4 @@
+const { sendNotFound } = require("./http/not-found");
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -93,12 +94,12 @@ function readJson(request) {
   });
 }
 
-function serveFile(response, filename, contentType) {
+function serveFile(request, response, filename, contentType) {
   fs.readFile(path.join(ADMIN_DIR, filename), (error, content) => {
     if (error) return sendJson(response, 404, { error: 'Not found.' });
     securityHeaders(response);
     response.writeHead(200, { 'Content-Type': contentType, 'Content-Length': content.length, 'Cache-Control': 'no-cache' });
-    response.end(content);
+    response.end(request.method === 'HEAD' ? undefined : content);
   });
 }
 
@@ -462,11 +463,11 @@ async function handleApi(request, response, url) {
 
 async function handle(request, response, url) {
   if (!url.pathname.startsWith('/admin') && !url.pathname.startsWith('/api/admin')) return false;
-  if (!isLocalRequest(request)) { sendJson(response, 403, { error: 'Localhost only.' }); return true; }
+  if (!isLocalRequest(request)) { sendNotFound(request, response, url.pathname); return true; }
   const file = adminFiles.get(url.pathname);
-  if (request.method === 'GET' && file) { serveFile(response, file[0], file[1]); return true; }
+  if (['GET', 'HEAD'].includes(request.method) && file) { serveFile(request, response, file[0], file[1]); return true; }
   if (url.pathname.startsWith('/api/admin/')) { await handleApi(request, response, url); return true; }
-  sendJson(response, 404, { error: 'Not found.' }); return true;
+  sendNotFound(request, response, url.pathname); return true;
 }
 
 module.exports = { UPTIME_DOWNTIME_GRACE_SECONDS, handle, isLoopback, isLocalRequest, adminStats, liveStats, markServerStopped, listAccounts, listKatalog, deleteAccount, restartUptimeState };

@@ -397,14 +397,6 @@ function renderGame({ entry, result = { entries: [], total: 0, page: 1, pages: 1
   });
 }
 
-function renderNotFound() {
-  return pageShell({
-    title: 'Game not found // Game Kat·a·log', description: 'The requested Kat·a·log release could not be found.',
-    canonical: `${SITE_URL}/katalog`, structuredData: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Game not found' },
-    content: '<main class="katalog-main"><div class="katalog-empty"><strong>That release is not public.</strong><a href="/katalog">Browse the Kat·a·log</a></div></main>',
-  });
-}
-
 function sitemapXml(entries, today = new Date().toISOString().slice(0, 10), forumThreads = []) {
   const urls = [
     [`${SITE_URL}/`, 'weekly', '1.0', today],
@@ -418,4 +410,4 @@ function sitemapXml(entries, today = new Date().toISOString().slice(0, 10), foru
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([url, frequency, priority, lastmod]) => `  <url>\n    <loc>${escapeHtml(url)}</loc>\n    <lastmod>${escapeHtml(lastmod)}</lastmod>\n    <changefreq>${frequency}</changefreq>\n    <priority>${priority}</priority>\n  </url>`).join('\n')}\n</urlset>`;
 }
 
-module.exports = { SITE_URL, escapeHtml, pageShell, renderKatalog, renderGame, renderNotFound, renderSignal, safeExternalUrl, sitemapXml };
+module.exports = { SITE_URL, escapeHtml, pageShell, renderKatalog, renderGame, renderSignal, safeExternalUrl, sitemapXml };

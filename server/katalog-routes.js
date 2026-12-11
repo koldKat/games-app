@@ -1,6 +1,7 @@
 'use strict';
 
-const { renderKatalog, renderGame, renderNotFound, renderSignal, sitemapXml } = require('./katalog-pages');
+const { renderKatalog, renderGame, renderSignal, sitemapXml } = require('./katalog-pages');
+const { sendNotFoundPage } = require("./http/not-found");
 const forum = require('./forum-data');
 
 function securityHeaders(response) {
@@ -81,13 +82,15 @@ function createKatalogRoutes({ katalog = null, catalogue: legacyCatalogue = null
       const refreshed = user && auth.refreshSessionCookie(request);
       if (refreshed) response.setHeader('Set-Cookie', refreshed);
       const entry = katalog.getPublicBySlug(gamePage[1]);
-      const libraryGame = entry && user ? katalog.libraryCopy?.(user.id, entry.id) || null : null;
+      if (!entry) { sendNotFoundPage(request, response); return true; }
+      const libraryGame = user ? katalog.libraryCopy?.(user.id, entry.id) || null : null;
       const result = katalog.listPublic({});
       const libraryGames = user ? katalog.libraryCopies?.(user.id, result.entries) || new Map() : new Map();
-      if (entry && libraryGame) libraryGames.set(Number(entry.id), libraryGame);
-      send(response, entry ? 200 : 404, 'text/html; charset=utf-8', entry
-        ? renderGame({ entry, result, platforms: katalog.publicPlatforms(), user, progress,
-          libraryGame, libraryGames, coverUrls: pageCovers(user?.id) }) : renderNotFound());
+      if (libraryGame) libraryGames.set(Number(entry.id), libraryGame);
+      send(response, 200, "text/html; charset=utf-8", renderGame({
+        entry, result, platforms: katalog.publicPlatforms(), user, progress,
+        libraryGame, libraryGames, coverUrls: pageCovers(user?.id),
+      }));
       return true;
     }
     if (request.method === 'GET' && url.pathname === '/sitemap.xml') {
