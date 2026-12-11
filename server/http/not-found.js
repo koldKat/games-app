@@ -34,7 +34,9 @@ function sendNotFoundPage(request, response) {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Page not found | Game Kat·a·log</title><link rel="icon" href="/favicon.svg">
 <link rel="stylesheet" href="/css/not-found.css"></head>
-<body><main><p class="error-code" aria-hidden="true">404</p><h1>Page not found</h1>
+<body><main>
+<img class="error-art" src="/assets/lost-in-the-arcade.webp" width="960" height="540" alt="A cat checking an upside-down map in a dimly lit arcade">
+<p class="error-code">404 · Page not found</p><h1>You’ve wandered off the minimap</h1>
 <p class="error-message">${message}</p><a href="/">← Back to GameKat</a></main></body></html>`);
 }
 

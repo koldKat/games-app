@@ -46,6 +46,7 @@ async function run() {
       assert.equal(result.headers.get('x-robots-tag'), 'noindex');
       const html = await result.text();
       assert.match(html, /class="error-message">[^<]+/);
+      assert.match(html, /class="error-art" src="\/assets\/lost-in-the-arcade\.webp"/);
       assert.match(html, /href="\/">← Back to GameKat/);
       assert.doesNotMatch(html, /Localhost only|IDENTITY CONTROL/);
     }
@@ -59,6 +60,9 @@ async function run() {
     assert.equal(missingScript.status, 404);
     assert.deepEqual(await missingScript.json(), { error: 'Not found.' });
     assert.equal((await request('/css/not-found.css')).status, 200);
+    const errorArt = await request('/assets/lost-in-the-arcade.webp');
+    assert.equal(errorArt.status, 200);
+    assert.equal(errorArt.headers.get('content-type'), 'image/webp');
     assert.equal((await request('/api/auth/me')).status, 401);
     assert.equal((await request('/api/crew')).status, 401);
     assert.equal((await request('/api/config')).status, 200);
