@@ -103,7 +103,20 @@ export function initializeCrew(options = {}) {
   });
   dialog.querySelectorAll('[data-crew-close]').forEach(button => button.addEventListener('click', () => dialog.close()));
   closeOnTrueBackdrop(dialog, () => dialog.close());
+  for (const [id, message] of [
+    ['crew-rename-name', 'Enter a Crew name.'],
+    ['crew-name', 'Enter a Crew name.'],
+    ['crew-username', 'Enter a player username.'],
+  ]) {
+    const input = element(id);
+    input.addEventListener('invalid', event => {
+      event.preventDefault();
+      showError(message);
+      input.focus();
+    });
+  }
   element('crew-edit-name').addEventListener('click', () => {
+    showError('');
     const crew = activeCrew();
     if (!crew?.canRename) return;
     renamingCrewId = crew.id;
@@ -114,6 +127,7 @@ export function initializeCrew(options = {}) {
     input.select();
   });
   element('crew-cancel-name').addEventListener('click', () => {
+    showError('');
     renamingCrewId = null;
     paintCrewName();
     element('crew-edit-name').focus();

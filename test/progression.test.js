@@ -177,7 +177,11 @@ test('Crew XP matches earned XP once and is split among current members', async 
     assert.deepEqual(store.award(actor.id, 'note_added', 'shared-action').crewShares, []);
     const joinAward = store.award(first.id, 'crew_joined', String(crew));
     assert.deepEqual(joinAward.crewShares, []);
-    store.award(actor.id, 'forum_reply', 'odd-1');
+    const odd = store.award(actor.id, 'forum_reply', 'odd-1');
+    assert.deepEqual(odd.crewShares.map(item => item.amount), [2.5, 2.5]);
+    assert.equal(store.info(first.id).xp, 602.5);
+    assert.equal(store.info(second.id).xp, 502.5);
+    assert.equal(store.info(first.id).recent[0].amount, 2.5);
     store.award(actor.id, 'forum_reply', 'odd-2');
     assert.equal(store.info(first.id).xp, 605);
     assert.equal(store.info(second.id).xp, 505);
@@ -186,8 +190,19 @@ test('Crew XP matches earned XP once and is split among current members', async 
     data.crews.leave(second.id, crew);
     const afterLeave = store.award(actor.id, 'forum_reply', 'member-left');
     assert.deepEqual(afterLeave.crewShares.map(item => [item.userId, item.amount]), [[first.id, 5]]);
+    join(second, crew);
+    const third = await auth.register('crew_xp_third', 'crew-test-password');
+    join(third, crew);
+    store.setConfig({ forum_reply: 1 });
+    const fractional = store.award(actor.id, 'forum_reply', 'third-1');
+    assert.deepEqual(fractional.crewShares.map(item => item.amount), Array(3).fill(1 / 3));
+    store.award(actor.id, 'forum_reply', 'third-2');
+    store.award(actor.id, 'forum_reply', 'third-3');
+    assert.equal(store.info(first.id).xp, 611);
+    assert.equal(store.info(second.id).xp, 506);
+    assert.equal(store.info(third.id).xp, 1);
   } finally {
-    store.setConfig({ note_added: 5 });
+    store.setConfig({ note_added: 5, forum_reply: 5 });
   }
 });
 
