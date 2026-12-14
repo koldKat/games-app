@@ -160,7 +160,7 @@ test('Crew members earn personal XP without inheriting library achievements or m
   assert.ok(ownerAwards.includes('platform_specialist'));
 });
 
-test('Crew XP matches earned XP once and deduplicates overlapping Crew members', async () => {
+test('Crew XP matches earned XP once and is split among current members', async () => {
   const actor = await auth.register('crew_xp_actor', 'crew-test-password');
   const first = await auth.register('crew_xp_first', 'crew-test-password');
   const second = await auth.register('crew_xp_second', 'crew-test-password');
@@ -168,7 +168,6 @@ test('Crew XP matches earned XP once and deduplicates overlapping Crew members',
   const crew = data.crews.create(actor.id, 'Crew XP test').crewId;
   join(first, crew);
   join(second, crew);
-  join(first, data.crews.create(actor.id, 'Overlapping crew').crewId);
   const store = data.progression;
   store.setConfig({ note_added: 1000, forum_reply: 5 });
   try {

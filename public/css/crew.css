@@ -108,21 +108,34 @@
   font-size: var(--text-caption);
 }
 
-#crew-picker {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+.crew-name-row:not([hidden]) {
+  display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
 }
-#crew-picker select {
-  width: 100%;
+#crew-name-row > span {
+  overflow-wrap: anywhere;
 }
-#crew-create,
-#crew-rename {
+#crew-name-value {
+  margin-inline-start: 3px;
+  color: var(--green);
+}
+#crew-edit-name {
+  margin-inline-start: auto;
+}
+#crew-rename-name {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+#crew-join-hint {
+  color: var(--muted);
+  margin: 4px 0;
+}
+#crew-create {
   margin: 8px 0;
 }
-#crew-create summary,
-#crew-rename summary {
+#crew-create summary {
   color: var(--muted);
   cursor: pointer;
 }

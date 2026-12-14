@@ -141,8 +141,8 @@ async function run() {
     assert.equal(joinPost.username,'CrewPartner');
     assert.ok(joinPost.template.includes('{name}') && joinPost.template.includes('Crew'));
     for(const field of ['crewId','crewName','members','inviter']) assert.equal(joinPost[field],undefined);
-    assert.equal((await request('/api/crew','POST',{name:'Other private Crew'})).status,200);
-    assert.equal((await (await request('/api/crew')).json()).crews.length,2);
+    assert.equal((await request('/api/crew','POST',{name:'Other private Crew'})).status,400);
+    assert.equal((await (await request('/api/crew')).json()).crews.length,1);
 
     assert.equal((await request(`/api/crew/${joined.id}`,'DELETE')).status,200);
     assert.equal((await request(`/api/games/${game.id}`)).status,404);
@@ -153,7 +153,7 @@ async function run() {
     cookie=secondCookie;
     assert.equal((await request(`/api/crew/invites/${secondInvitation}/accept`,'POST')).status,200);
     assert.equal((await (await request('/api/progression')).json()).xp,100);
-    assert.equal((await (await request('/api/crew')).json()).crews.length,2);
+    assert.equal((await (await request('/api/crew')).json()).crews.length,1);
     assert.equal((await request(`/api/crew/invites/${secondInvitation}/accept`,'POST')).status,400);
     const shared=await (await request(`/api/games/${game.id}`)).json();
     assert.equal(shared.rating,null);assert.equal(shared.canDelete,false);

@@ -39,18 +39,36 @@ test('members edit shared details but ratings, status, favorites and deletion ow
   assert.equal(data.randomGame(bob,{playStatus:'completed'}).id,original.id);
   assert.ok(data.searchGameTitles(bob,'Edited').some(g=>g.id===original.id));
 });
-test('joining another Crew keeps the two memberships independent',()=>{
+test('a player already in a Crew cannot create or join another',()=>{
   const invite=data.crews.invite(carol,'Dan');data.crews.accept(dan,invite.id);
   const other=data.createGame(carol,input('Carol adventure',{rating:5}));
-  const merge=data.crews.invite(alice,'Carol');data.crews.accept(carol,merge.id);
+  const merge=data.crews.invite(alice,'Carol');
+  assert.throws(()=>data.crews.create(carol,'Second Crew'),/Leave your current Crew/);
+  assert.throws(()=>data.crews.accept(carol,merge.id),/Leave your current Crew/);
+  assert.equal(data.crews.snapshot(carol).incoming[0].id,merge.id);
+  const aliceCrew=data.crews.snapshot(alice).crews[0].id;
+  assert.throws(()=>data.db.prepare('INSERT INTO crew_members(user_id,crew_id) VALUES(?,?)').run(carol,aliceCrew),/UNIQUE constraint/);
   assert.deepEqual(data.crews.memberIds(dan),[carol,dan]);
-  assert.equal(data.crews.snapshot(carol).crews.length,2);
+  assert.equal(data.crews.snapshot(carol).crews.length,1);
   assert.equal(data.getGame(dan,original.id),undefined);
   assert.equal(data.getGame(dan,other.id).ownerUserId,carol);
   assert.equal(data.getGame(dan,other.id).rating,null);
   assert.equal(data.getGame(carol,other.id).rating,5);
   assert.equal(data.getGame(bob,original.id).rating,2);
-  assert.throws(()=>data.crews.accept(carol,merge.id));
+});
+
+test('the last departure removes the Crew and its invitations without recycling either ID',()=>{
+  const solo=Number(data.db.prepare("INSERT INTO users(username,password_hash,salt) VALUES('Solo','unused','unused')").run().lastInsertRowid);
+  const {crewId}=data.crews.create(solo,'Temporary Crew');
+  const {id}=data.crews.invite(solo,'Dan',crewId);
+  assert.deepEqual(data.crews.leave(solo,crewId).affectedUserIds,[solo,dan]);
+  assert.equal(data.db.prepare('SELECT id FROM crews WHERE id=?').get(crewId),undefined);
+  assert.throws(()=>data.crews.accept(dan,id),/Invitation not found/);
+  const next=data.crews.create(solo,'Next Crew');
+  assert.ok(next.crewId>crewId);
+  assert.ok(data.crews.invite(solo,'Dan',next.crewId).id>id);
+  data.db.prepare('DELETE FROM users WHERE id=?').run(solo);
+  assert.equal(data.db.prepare('SELECT id FROM crews WHERE id=?').get(next.crewId),undefined);
 });
 
 test('public averages include other crews while each rating control keeps its own vote',()=>{

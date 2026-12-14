@@ -56,6 +56,39 @@ function createCrewStore(database) {
       CREATE INDEX idx_crew_members_crew ON crew_members(crew_id,user_id);
     `))();
   }
+  const tableExists = database.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?");
+  const saveSequence = database.prepare("INSERT OR IGNORE INTO runtime_settings(key,value) VALUES(?,?)");
+  const singleMembership = database.transaction(() => {
+    const crewMax = database.prepare('SELECT COALESCE(MAX(id),0) FROM crews').pluck().get();
+    const inviteMax = database.prepare('SELECT COALESCE(MAX(id),0) FROM crew_invites').pluck().get();
+    // Public Signal and XP use these IDs as historical event references.
+    const crewHistoryMax = tableExists.get('progression_events') ? database.prepare(
+      "SELECT COALESCE(MAX(CAST(substr(ref,6) AS INTEGER)),0) FROM progression_events WHERE event='crew_joined' AND ref LIKE 'crew:%'"
+    ).pluck().get() : 0;
+    const inviteHistoryMax = database.pragma('table_info(activity_events)').some(column => column.name === 'event_ref') ? database.prepare(
+      "SELECT COALESCE(MAX(CAST(substr(event_ref,8) AS INTEGER)),0) FROM activity_events WHERE type='crew_join' AND event_ref LIKE 'accept:%'"
+    ).pluck().get() : 0;
+    saveSequence.run('crew-id-sequence', Math.max(crewMax, crewHistoryMax));
+    saveSequence.run('crew-invite-id-sequence', Math.max(inviteMax, inviteHistoryMax));
+    database.exec(`
+      DELETE FROM crew_members WHERE rowid IN (
+        SELECT membership FROM (
+          SELECT rowid AS membership, ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY joined_at,crew_id) AS priority
+          FROM crew_members
+        ) WHERE priority>1
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_crew_members_one_per_user ON crew_members(user_id);
+      DELETE FROM crews WHERE NOT EXISTS (SELECT 1 FROM crew_members WHERE crew_id=crews.id);
+      CREATE TRIGGER IF NOT EXISTS delete_empty_crew AFTER DELETE ON crew_members
+      WHEN NOT EXISTS (SELECT 1 FROM crew_members WHERE crew_id=OLD.crew_id)
+      BEGIN
+        DELETE FROM crews WHERE id=OLD.crew_id;
+      END;
+    `);
+  });
+  if (!database.pragma('index_list(crew_members)').some(index => index.name === 'idx_crew_members_one_per_user')) {
+    singleMembership.immediate();
+  }
   if (!database.prepare("SELECT 1 FROM runtime_settings WHERE key='crew-personal-state-v1'").get()) {
     database.transaction(() => {
       database.exec(`INSERT OR IGNORE INTO game_player_state(game_id,user_id,rating,play_status,hidden,favorite)
@@ -81,9 +114,12 @@ function createCrewStore(database) {
   const memberships = database.prepare(`SELECT c.id,c.name,c.created_by AS creatorId FROM crews c JOIN crew_members m ON m.crew_id=c.id
     WHERE m.user_id=? ORDER BY c.id`);
   const isMember = database.prepare('SELECT 1 FROM crew_members WHERE user_id=? AND crew_id=?');
-  const insertCrew = database.prepare('INSERT INTO crews(name,created_by) VALUES(?,?)');
+  const currentMembership = database.prepare('SELECT crew_id AS id FROM crew_members WHERE user_id=?');
+  const nextId = database.prepare('UPDATE runtime_settings SET value=CAST(value AS INTEGER)+1 WHERE key=? RETURNING CAST(value AS INTEGER) AS id').pluck();
+  const insertCrew = database.prepare('INSERT INTO crews(id,name,created_by) VALUES(?,?,?)');
   const insertMember = database.prepare('INSERT INTO crew_members(user_id,crew_id) VALUES(?,?)');
   const crewMemberIds = database.prepare('SELECT user_id AS id FROM crew_members WHERE crew_id=?');
+  const pendingInvitees = database.prepare("SELECT invitee_user_id AS id FROM crew_invites WHERE crew_id=? AND status='pending'");
   function cleanCrewName(name) {
     if (typeof name !== 'string') throw new Error('Enter a Crew name.');
     const clean = name.trim();
@@ -91,7 +127,10 @@ function createCrewStore(database) {
     return clean;
   }
   const create = database.transaction((userId, name) => {
-    const id = Number(insertCrew.run(cleanCrewName(name),userId).lastInsertRowid);
+    if (currentMembership.get(userId)) throw new Error('Leave your current Crew before creating another.');
+    const clean = cleanCrewName(name);
+    const id = nextId.get('crew-id-sequence');
+    insertCrew.run(id,clean,userId);
     insertMember.run(userId,id);
     return { crewId:id, affectedUserIds:[userId] };
   });
@@ -121,7 +160,7 @@ function createCrewStore(database) {
     const clean = cleanCrewName(name);
     if (!clean) throw new Error('Enter a Crew name.');
     database.prepare('UPDATE crews SET name=? WHERE id=?').run(clean,crewId);
-    const pending = database.prepare("SELECT invitee_user_id AS id FROM crew_invites WHERE crew_id=? AND status='pending'").all(crewId);
+    const pending = pendingInvitees.all(crewId);
     return {affectedUserIds:[...crewMemberIds.all(crewId),...pending].map(row=>row.id)};
   });
   const invite = database.transaction((userId, username, crewId) => {
@@ -130,18 +169,18 @@ function createCrewStore(database) {
     const target = database.prepare('SELECT id FROM users WHERE username=? COLLATE NOCASE').get(clean);
     if (!target) throw new Error('Player not found.');
     if (target.id === userId) throw new Error('You are already in your crew.');
-    const current = memberships.all(userId);
-    if (crewId == null && current.length > 1) throw new Error('Choose a crew to invite this player to.');
-    const id = crewId == null ? current[0]?.id ?? create(userId, '').crewId : Number(crewId);
+    const id = crewId == null ? currentMembership.get(userId)?.id ?? create(userId, '').crewId : Number(crewId);
     if (!Number.isSafeInteger(id) || !isMember.get(userId,id)) throw new Error('Crew not found.');
     if (isMember.get(target.id,id)) throw new Error('That player is already in this crew.');
     if (database.prepare("SELECT 1 FROM crew_invites WHERE crew_id=? AND invitee_user_id=? AND status='pending'").get(id,target.id)) throw new Error('An invitation is already pending.');
-    const result = database.prepare('INSERT INTO crew_invites(crew_id,inviter_user_id,invitee_user_id) VALUES(?,?,?)').run(id,userId,target.id);
-    return {id:Number(result.lastInsertRowid),affectedUserIds:[...crewMemberIds.all(id).map(row=>row.id),target.id]};
+    const invitationId = nextId.get('crew-invite-id-sequence');
+    database.prepare('INSERT INTO crew_invites(id,crew_id,inviter_user_id,invitee_user_id) VALUES(?,?,?,?)').run(invitationId,id,userId,target.id);
+    return {id:invitationId,affectedUserIds:[...crewMemberIds.all(id).map(row=>row.id),target.id]};
   });
   const accept = database.transaction((userId,inviteId,onAccept) => {
     const invitation = database.prepare("SELECT * FROM crew_invites WHERE id=? AND invitee_user_id=? AND status='pending'").get(inviteId,userId);
-    if (!invitation || isMember.get(userId,invitation.crew_id)) throw new Error('Invitation not found.');
+    if (!invitation) throw new Error('Invitation not found.');
+    if (currentMembership.get(userId)) throw new Error('Leave your current Crew before joining another.');
     const crewId = invitation.crew_id;
     insertMember.run(userId,crewId);
     database.prepare("UPDATE crew_invites SET status='accepted',responded_at=CURRENT_TIMESTAMP WHERE id=?").run(inviteId);
@@ -150,12 +189,8 @@ function createCrewStore(database) {
   const leave = database.transaction((userId,crewId) => {
     if (!isMember.get(userId,crewId)) throw new Error('Crew not found.');
     const affectedUserIds=crewMemberIds.all(crewId).map(row=>row.id);
+    if (affectedUserIds.length === 1) affectedUserIds.push(...pendingInvitees.all(crewId).map(row=>row.id));
     database.prepare('DELETE FROM crew_members WHERE user_id=? AND crew_id=?').run(userId,crewId);
-    if (affectedUserIds.length === 1) {
-      const pending = database.prepare("SELECT invitee_user_id AS id FROM crew_invites WHERE crew_id=? AND status='pending'").all(crewId);
-      affectedUserIds.push(...pending.map(row=>row.id));
-      database.prepare("UPDATE crew_invites SET status='cancelled',responded_at=CURRENT_TIMESTAMP WHERE crew_id=? AND status='pending'").run(crewId);
-    }
     return {affectedUserIds,collectionChanged:true};
   });
   function cancel(userId,inviteId) {
