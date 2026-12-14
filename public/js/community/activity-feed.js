@@ -94,8 +94,11 @@ function phrase(entry) {
   if (entry.type === 'level_up' && entry.titleGained) return `${base} <em>New title: ${escapeHtml(entry.title)}.</em>`;
   return base;
 }
+function activityTime(createdAt) {
+  return `<time datetime="${escapeHtml(createdAt)}">${age(createdAt)}</time>`;
+}
 function card(entry) {
-  const time = `<time datetime="${escapeHtml(entry.createdAt)}">${age(entry.createdAt)}</time>`;
+  const time = activityTime(entry.createdAt);
   if (entry.type === 'announcement') return announcementCard(entry, { time });
   return `<article class="activity-entry activity-entry--${escapeHtml(entry.type)}"><p>${phrase(entry)}</p>${time}</article>`;
 }
@@ -140,7 +143,7 @@ function activityGroup(entries, id, key, kind) {
   const [noun, summary] = labels[kind];
   const description = escapeHtml(`${entry.username}'s ${count} ${noun}`);
   return `<section class="activity-entry-group activity-entry-group--${kind}">
-    <div class="activity-group-summary">${userLabel(entry)}<button type="button" class="activity-group-toggle" data-activity-group-toggle="${id}" data-activity-group-key="${escapeHtml(key)}" data-activity-group-description="${description}" aria-controls="${id}" aria-expanded="false" aria-label="Show ${description}"><span class="activity-group-chevron" aria-hidden="true">▶</span><span class="activity-group-count">${summary}</span></button></div>
+    <div class="activity-group-summary">${userLabel(entry)}<button type="button" class="activity-group-toggle" data-activity-group-toggle="${id}" data-activity-group-key="${escapeHtml(key)}" data-activity-group-description="${description}" aria-controls="${id}" aria-expanded="false" aria-label="Show ${description}"><span class="activity-group-chevron" aria-hidden="true">▶</span><span class="activity-group-count">${summary}</span></button>${activityTime(entry.createdAt)}</div>
     <div class="activity-group-items" id="${id}" hidden>${entries.map(card).join('')}</div>
   </section>`;
 }

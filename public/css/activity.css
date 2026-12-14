@@ -198,7 +198,8 @@
   transform: translateY(0);
   visibility: visible;
 }
-.activity-entry time {
+.activity-entry time,
+.activity-group-summary time {
   align-self: center;
   color: #66847c;
   font-size: 8px;
@@ -269,6 +270,11 @@
   color: #9ab3ac;
   font-size: 12px;
   line-height: 1.35;
+}
+.activity-group-summary time {
+  flex: none;
+  margin-inline-start: auto;
+  margin-inline-end: 6px;
 }
 .activity-group-summary b {
   color: #72e5c9;

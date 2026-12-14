@@ -322,22 +322,26 @@ try {
   const { activityFeed } = await import('/js/boot/services.js');
   const today=new Date(),yesterday=new Date(today),earlier=new Date(today);yesterday.setDate(today.getDate()-1);earlier.setDate(today.getDate()-2);
   const stamp=date=>date.toISOString().slice(0,19).replace('T',' ');
+  const olderToday = new Date(today), latestPlay = new Date(today), latestRating = new Date(today);
+  olderToday.setHours(8, 0, 0, 0);
+  latestPlay.setHours(17, 0, 0, 0);
+  latestRating.setHours(18, 0, 0, 0);
   activityPayload={pinned:{id:99,type:'announcement',title:'Pinned fixture',body:'Pinned',createdAt:stamp(yesterday)},entries:[
     {id:1,type:'announcement',title:'Latest fixture',body:'Latest',featured:true,createdAt:stamp(yesterday)},
     {id:2,type:'announcement',title:'Earlier fixture',body:'Earlier',featured:false,createdAt:stamp(earlier)}
   ]};
-  const playUpdate = (id, username, playStatus, date=today) => ({
+  const playUpdate = (id, username, playStatus, date=olderToday) => ({
     id, type:'game_status', username, playStatus, gameTitle:`Fixture Game ${id}`, createdAt:stamp(date),
   });
-  const ratingUpdate = (id, username, date=today) => ({
+  const ratingUpdate = (id, username, date=olderToday) => ({
     id, type:'game_rating', username, gameTitle:`Fixture Rating ${id}`, gameRating:4, createdAt:stamp(date),
   });
   activityPayload.entries.push(
     ...['playing','paused','backlog','abandoned','playing'].map((status,index) => playUpdate(10+index,'TestCollector',status)),
     ...Array.from({ length: 5 }, (_,index) => playUpdate(20+index,'CrewMate','playing')),
     playUpdate(25,'TestCollector','playing',yesterday),
-    playUpdate(26,'TestCollector','completed'),
-    ...Array.from({ length: 6 }, (_, index) => ratingUpdate(40+index, 'TestCollector')),
+    playUpdate(26,'TestCollector','completed',latestPlay),
+    ...Array.from({ length: 6 }, (_, index) => ratingUpdate(40+index, 'TestCollector', index === 5 ? latestRating : olderToday)),
     ...Array.from({ length: 5 }, (_, index) => ratingUpdate(50+index, 'CrewMate')),
     ratingUpdate(55, 'TestCollector', yesterday),
     { id:28, type:'level_up', username:'TestCollector', level:2, template:'{name} gained a level', createdAt:stamp(today) },
@@ -347,6 +351,7 @@ try {
       id:30+index, type:'catalogue_contribution', username:'TestCollector', gameTitle:`Contribution ${index}`, createdAt:stamp(today),
     })),
   );
+  activityPayload.entries.sort((a,b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
   const feedHost=document.createElement('div');feedHost.dataset.activityFeed='';feedHost.dataset.activityLayout='newspaper';feedHost.dataset.activityLimit='all';feedHost.dataset.activityGrouped='true';document.body.append(feedHost);
   await activityFeed.load({force:true});
   if(mode!=='mobile'){
@@ -385,6 +390,8 @@ try {
   check(feedHost.querySelectorAll(playGroupSelector).length === 1, 'Only the same collector with six play updates on one day is grouped');
   check(playItems.children.length === 6 && playItems.hidden && getComputedStyle(playItems).display === 'none', 'Six play updates start collapsed');
   check(playItems.textContent.includes('completed Fixture Game 26'), 'Completed games are included in play updates');
+  check(playGroup.querySelector('.activity-group-summary time').dateTime === stamp(latestPlay),
+    'Collapsed play updates show the latest item timestamp');
   check(!playGroup.closest('.activity-column--katalog'), 'Play updates appear in Collectors // Signal');
   check(feedHost.querySelector('.activity-entry-group--contributions .activity-group-items').children.length === 6,
     'Katalog contributions retain their separate group');
@@ -397,6 +404,8 @@ try {
   const ratingToggle = ratingsGroup?.querySelector('button[data-activity-group-toggle]');
   check(feedHost.querySelectorAll(ratingsGroupSelector).length === 1 && ratingItems.children.length === 6 && ratingItems.hidden,
     'The same collector’s six ratings on one day form their own collapsed group');
+  check(ratingsGroup.querySelector('.activity-group-summary time').dateTime === stamp(latestRating),
+    'Collapsed ratings show their own latest item timestamp');
   const ungroupedRatings = [...feedHost.querySelectorAll('.activity-entry--game_rating')].filter(entry => !entry.closest(ratingsGroupSelector));
   check(ungroupedRatings.length === 6, 'Other collectors and dates remain independent below the ratings threshold');
   check(!ratingsGroup.closest('.activity-column--katalog'), 'Ratings appear in Collectors // Signal');
