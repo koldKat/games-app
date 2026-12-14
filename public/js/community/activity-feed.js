@@ -55,7 +55,7 @@ function userLabel(entry) {
 const GAME_STATUS_PHRASES = Object.freeze({
   backlog: 'moved {game} to their backlog',
   playing: 'started playing {game}',
-  completed: 'finished {game}',
+  completed: 'completed {game}',
   paused: 'paused {game}',
   abandoned: 'abandoned {game}',
 });
@@ -117,7 +117,6 @@ function dayLabel(value) {
   return new Intl.DateTimeFormat(UI_LOCALE, { weekday: 'short', day: 'numeric', month: 'short', year: date.getFullYear() === today.getFullYear() ? undefined : 'numeric' }).format(date);
 }
 const ACTIVITY_COLLAPSE_THRESHOLD = 6;
-const ROUTINE_PLAY_STATUSES = new Set(['backlog', 'playing', 'paused', 'abandoned']);
 const SIGNAL_MOBILE_QUERY = '(max-width: 760px)';
 const KATALOG_ACTIVITY_TYPES = new Set(['catalogue_contribution']);
 function activityLane(entry) {
@@ -126,15 +125,20 @@ function activityLane(entry) {
 }
 function collapsibleKind(entry) {
   if (entry.type === 'catalogue_contribution') return 'contributions';
-  if (entry.type === 'game_status' && ROUTINE_PLAY_STATUSES.has(entry.playStatus)) return 'play-updates';
+  if (entry.type === 'game_rating') return 'ratings';
+  if (entry.type === 'game_status' && Object.hasOwn(GAME_STATUS_PHRASES, entry.playStatus)) return 'play-updates';
   return null;
 }
 function activityGroup(entries, id, key, kind) {
   const entry = entries[0];
   const count = entries.length;
-  const contributions = kind === 'contributions';
-  const description = escapeHtml(`${entry.username}'s ${count} ${contributions ? 'contributed games' : 'play updates'}`);
-  const summary = contributions ? `contributed ${count} games` : `made ${count} play updates`;
+  const labels = {
+    contributions: ['contributed games', `contributed ${count} games`],
+    'play-updates': ['play updates', `made ${count} play updates`],
+    ratings: ['ratings', `rated ${count} games`],
+  };
+  const [noun, summary] = labels[kind];
+  const description = escapeHtml(`${entry.username}'s ${count} ${noun}`);
   return `<section class="activity-entry-group activity-entry-group--${kind}">
     <div class="activity-group-summary">${userLabel(entry)}<button type="button" class="activity-group-toggle" data-activity-group-toggle="${id}" data-activity-group-key="${escapeHtml(key)}" data-activity-group-description="${description}" aria-controls="${id}" aria-expanded="false" aria-label="Show ${description}"><span class="activity-group-chevron" aria-hidden="true">▶</span><span class="activity-group-count">${summary}</span></button></div>
     <div class="activity-group-items" id="${id}" hidden>${entries.map(card).join('')}</div>

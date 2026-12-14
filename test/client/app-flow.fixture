@@ -329,12 +329,17 @@ try {
   const playUpdate = (id, username, playStatus, date=today) => ({
     id, type:'game_status', username, playStatus, gameTitle:`Fixture Game ${id}`, createdAt:stamp(date),
   });
+  const ratingUpdate = (id, username, date=today) => ({
+    id, type:'game_rating', username, gameTitle:`Fixture Rating ${id}`, gameRating:4, createdAt:stamp(date),
+  });
   activityPayload.entries.push(
-    ...['playing','paused','backlog','abandoned','playing','backlog'].map((status,index) => playUpdate(10+index,'TestCollector',status)),
+    ...['playing','paused','backlog','abandoned','playing'].map((status,index) => playUpdate(10+index,'TestCollector',status)),
     ...Array.from({ length: 5 }, (_,index) => playUpdate(20+index,'CrewMate','playing')),
     playUpdate(25,'TestCollector','playing',yesterday),
     playUpdate(26,'TestCollector','completed'),
-    { id:27, type:'game_rating', username:'TestCollector', gameTitle:'Fixture Rating', gameRating:4, createdAt:stamp(today) },
+    ...Array.from({ length: 6 }, (_, index) => ratingUpdate(40+index, 'TestCollector')),
+    ...Array.from({ length: 5 }, (_, index) => ratingUpdate(50+index, 'CrewMate')),
+    ratingUpdate(55, 'TestCollector', yesterday),
     { id:28, type:'level_up', username:'TestCollector', level:2, template:'{name} gained a level', createdAt:stamp(today) },
     { id:29, type:'crew_join', username:'TestCollector', template:'{name} joined a crew', createdAt:stamp(today) },
     { id:36, type:'join', username:'NewCollector', template:'A new save slot flickers to life: {name}.', createdAt:stamp(today) },
@@ -377,20 +382,33 @@ try {
   const playGroup = feedHost.querySelector(playGroupSelector);
   const playToggle = playGroup?.querySelector('button[data-activity-group-toggle]');
   const playItems = playGroup?.querySelector('.activity-group-items');
-  check(feedHost.querySelectorAll(playGroupSelector).length === 1, 'Only the same collector with six routine updates on one day is grouped');
-  check(playItems.children.length === 6 && playItems.hidden && getComputedStyle(playItems).display === 'none', 'Six routine updates start collapsed');
+  check(feedHost.querySelectorAll(playGroupSelector).length === 1, 'Only the same collector with six play updates on one day is grouped');
+  check(playItems.children.length === 6 && playItems.hidden && getComputedStyle(playItems).display === 'none', 'Six play updates start collapsed');
+  check(playItems.textContent.includes('completed Fixture Game 26'), 'Completed games are included in play updates');
   check(!playGroup.closest('.activity-column--katalog'), 'Play updates appear in Collectors // Signal');
   check(feedHost.querySelector('.activity-entry-group--contributions .activity-group-items').children.length === 6,
     'Katalog contributions retain their separate group');
-  for (const selector of ['.activity-entry--game_rating','.activity-entry--level_up','.activity-entry--crew_join']) {
+  for (const selector of ['.activity-entry--level_up','.activity-entry--crew_join']) {
     check(!feedHost.querySelector(selector).closest('.activity-entry-group'), 'Important events stay visible: '+selector);
   }
-  check([...feedHost.querySelectorAll('.activity-entry--game_status')].some(entry =>
-    entry.textContent.includes('finished Fixture Game 26') && !entry.closest('.activity-entry-group')), 'Completions stay visible');
+  const ratingsGroupSelector = '.activity-entry-group--ratings';
+  const ratingsGroup = feedHost.querySelector(ratingsGroupSelector);
+  const ratingItems = ratingsGroup?.querySelector('.activity-group-items');
+  const ratingToggle = ratingsGroup?.querySelector('button[data-activity-group-toggle]');
+  check(feedHost.querySelectorAll(ratingsGroupSelector).length === 1 && ratingItems.children.length === 6 && ratingItems.hidden,
+    'The same collector’s six ratings on one day form their own collapsed group');
+  const ungroupedRatings = [...feedHost.querySelectorAll('.activity-entry--game_rating')].filter(entry => !entry.closest(ratingsGroupSelector));
+  check(ungroupedRatings.length === 6, 'Other collectors and dates remain independent below the ratings threshold');
+  check(!ratingsGroup.closest('.activity-column--katalog'), 'Ratings appear in Collectors // Signal');
   playToggle.click();
   check(!playItems.hidden && playToggle.getAttribute('aria-expanded') === 'true'
     && playToggle.getAttribute('aria-label').includes('Hide'), 'Play updates expand with an accessible label');
+  check(ratingItems.hidden, 'Opening play updates leaves ratings closed');
+  ratingToggle.click();
+  check(!ratingItems.hidden && ratingToggle.getAttribute('aria-expanded') === 'true'
+    && ratingItems.querySelector('.rating-stars'), 'Expanding ratings shows the original stars');
   await activityFeed.load({ force:true });
+  check(!feedHost.querySelector(`${ratingsGroupSelector} .activity-group-items`).hidden, 'Expanded ratings survive a feed refresh');
   const rerendered = feedHost.querySelector(playGroupSelector);
   check(!rerendered.querySelector('.activity-group-items').hidden, 'Expanded play group survives a feed refresh');
   check(feedHost.querySelector('.activity-entry-group--contributions .activity-group-items').hidden, 'Expanding play updates leaves contributions closed');
