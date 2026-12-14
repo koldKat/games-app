@@ -268,8 +268,22 @@
   align-items: center;
   gap: 5px;
   color: #9ab3ac;
+  padding-inline-start: 5px;
   font-size: 12px;
   line-height: 1.35;
+}
+.activity-entry-group--contributions {
+  --activity-group-background: #172f2b;
+}
+.activity-entry-group--play-updates {
+  --activity-group-background: #192e3c;
+}
+.activity-entry-group--ratings {
+  --activity-group-background: #302238;
+}
+.activity-group-summary:has(> .activity-group-toggle[aria-expanded="false"]) {
+  border-radius: 3px;
+  background: var(--activity-group-background);
 }
 .activity-group-summary time {
   flex: none;
