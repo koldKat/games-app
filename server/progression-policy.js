@@ -16,6 +16,9 @@ const XP_EVENTS = Object.freeze({
   wishlist_fulfilled: { amount: 25, label: 'Fulfilled a wishlist' },
   playing_started: { amount: 10, label: 'Started playing' },
   game_completed: { amount: 75, label: 'Completed a game' },
+  game_paused: { amount: 10, label: 'Paused a game' },
+  game_abandoned: { amount: 10, label: 'Abandoned a game' },
+  backlog_returned: { amount: 10, label: 'Returned a game to the backlog' },
   catalogue_contribution: { amount: 30, label: 'Contributed to Kat·a·log' },
   avatar_added: { amount: 25, label: 'Set a first avatar' },
   forum_thread: { amount: 25, label: 'Started a forum thread' },
@@ -40,6 +43,14 @@ const XP_EVENTS = Object.freeze({
   completed_count_50: { amount: 1000, label: '50 completed games' },
 });
 
+const PLAY_STATUS_XP_EVENTS = new Map([
+  ['backlog', 'backlog_returned'],
+  ['playing', 'playing_started'],
+  ['completed', 'game_completed'],
+  ['paused', 'game_paused'],
+  ['abandoned', 'game_abandoned'],
+]);
+
 const TITLES = Object.freeze([
   'Uncatalogued', 'Shelf Scout', 'Cartridge Keeper', 'Box Hunter', 'Kat·a·log Runner', 'Metadata Miner',
   'Cover Curator', 'Platform Cartographer', 'Backlog Warden', 'Library Operator', 'Archive Hacker',
@@ -62,4 +73,4 @@ function progressForXp(xp) {
     progress: next === current ? 100 : Math.round(((total - current) / (next - current)) * 100) };
 }
 
-module.exports = { XP_EVENTS, TITLES, computeLevel, xpForLevel, titleForLevel, progressForXp };
+module.exports = { XP_EVENTS, PLAY_STATUS_XP_EVENTS, TITLES, computeLevel, xpForLevel, titleForLevel, progressForXp };

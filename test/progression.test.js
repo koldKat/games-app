@@ -147,8 +147,9 @@ test('Crew members earn personal XP without inheriting library achievements or m
   assert.deepEqual(service.recordGame(member.id, contributed, { previous: playing }).awards.map(award => award.event),
     ['publisher_added']);
   for (const game of games.slice(0, 9)) data.updateGame(member.id, game.id, { ...data.getGame(member.id, game.id), playStatus: 'completed' });
-  const last = data.updateGame(member.id, games[9].id, { ...data.getGame(member.id, games[9].id), playStatus: 'completed' });
-  assert.deepEqual(service.recordGame(member.id, last).awards.map(award => award.event),
+  const beforeCompletion = data.getGame(member.id, games[9].id);
+  const last = data.updateGame(member.id, games[9].id, { ...beforeCompletion, playStatus: 'completed' });
+  assert.deepEqual(service.recordGame(member.id, last, { previous: beforeCompletion }).awards.map(award => award.event),
     ['game_completed', 'completed_count_10']);
 
   const personalGame = data.createGame(member.id, { title: 'Member Game', platform: 'PC', ownership: 'owned' });
@@ -229,4 +230,66 @@ test('Crew XP backfill uses recorded member join times and is idempotent', async
   assert.deepEqual(store.backfillCrewXp(), []);
   assert.equal(store.info(early.id).xp, 15);
   assert.equal(store.info(late.id).xp, 5);
+});
+
+test('each play status awards XP once per game for the account that changes it', async () => {
+  const user = await auth.register('xp_play_status', 'play-status-password');
+  const game = data.createGame(user.id, { title: 'Stateful game', platform: 'PC' });
+  const service = createProgressionService({ store: data.progression, data });
+  const expected = new Map([
+    ['playing_started', 10], ['game_paused', 10], ['game_abandoned', 10], ['backlog_returned', 10], ['game_completed', 75],
+  ]);
+  const statusAwards = (current, options) => service.recordGame(user.id, current, options)
+    .awards.filter(award => expected.has(award.event)).map(({ event, amount }) => [event, amount]);
+
+  assert.deepEqual(statusAwards(game, { created: true }), []);
+  assert.deepEqual(statusAwards({ ...game, playStatus: 'playing' }, { previous: { ...game, playStatus: 'hidden' } }), []);
+  assert.deepEqual(statusAwards({ ...game, playStatus: 'hidden' }, { previous: game }), []);
+
+  let previous = game;
+  for (const [index, playStatus] of ['playing', 'paused', 'abandoned', 'backlog', 'completed'].entries()) {
+    const current = { ...game, playStatus };
+    assert.deepEqual(statusAwards(current, { previous }), [[...expected][index]]);
+    assert.deepEqual(statusAwards(current, { previous: current }), []);
+    previous = current;
+  }
+  assert.deepEqual(statusAwards({ ...game, playStatus: 'playing' }, { previous }), []);
+  const second = data.createGame(user.id, { title: 'Second stateful game', platform: 'PC' });
+  assert.deepEqual(statusAwards({ ...second, playStatus: 'playing' }, { previous: second }), [['playing_started', 10]]);
+});
+
+test('status XP backfill credits confirmed historical transitions and eligible crew once', async () => {
+  require('../server/activity');
+  const owner = await auth.register('xp_status_history', 'play-status-password');
+  const early = await auth.register('xp_status_crew_early', 'play-status-password');
+  const late = await auth.register('xp_status_crew_late', 'play-status-password');
+  const crew = data.crews.create(owner.id, 'Status History Crew').crewId;
+  for (const member of [early, late]) data.crews.accept(member.id, data.crews.invite(owner.id, member.username, crew).id);
+  const setJoinTime = data.db.prepare('UPDATE crew_members SET joined_at=? WHERE user_id=?');
+  setJoinTime.run('2026-11-01 10:00:00', owner.id);
+  setJoinTime.run('2026-11-01 10:00:00', early.id);
+  setJoinTime.run('2026-11-03 10:00:00', late.id);
+  const game = data.createGame(owner.id, { title: 'Recorded status', platform: 'PC' });
+  data.createGame(owner.id, { title: 'Unrecorded status', platform: 'PC', playStatus: 'abandoned' });
+  const store = data.progression;
+  store.enableCrewSharing();
+  store.award(owner.id, 'playing_started', game.id, { share: false });
+  const insertActivity = data.db.prepare(`INSERT INTO activity_events(type,user_id,event_ref,data_json,created_at)
+    VALUES ('game_status',?,?,?,?)`);
+  function record(status, day) {
+    insertActivity.run(owner.id, `game:${game.id}:${day}`, JSON.stringify({ playStatus: status }), `2026-11-0${day} 12:00:00`);
+  }
+  record('playing', 1);
+  record('paused', 2);
+  record('paused', 4);
+
+  const results = store.backfillPlayStatusXp();
+  assert.deepEqual(results.map(({ userId, awards }) => [userId, awards.map(({ event, amount }) => [event, amount])]), [
+    [owner.id, [['game_paused', 10]]], [early.id, [['crew_shared_xp', 10]]],
+  ]);
+  assert.equal(store.info(owner.id).xp, 20);
+  assert.equal(store.info(early.id).xp, 10);
+  assert.equal(store.info(late.id).xp, 0);
+  assert.equal(store.info(owner.id).recent[0].createdAt, '2026-11-02 12:00:00');
+  assert.deepEqual(store.backfillPlayStatusXp(), []);
 });

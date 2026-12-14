@@ -1,9 +1,10 @@
 'use strict';
 
-const { XP_EVENTS, progressForXp, xpForLevel } = require("./progression-policy");
+const { XP_EVENTS, PLAY_STATUS_XP_EVENTS, progressForXp, xpForLevel } = require("./progression-policy");
 const { CREW_SHARED_EVENT, createCrewXp, isShareable } = require("./crew-xp");
 
 const CREW_BACKFILL = "crew-shared-xp-v1";
+const PLAY_STATUS_BACKFILL = "play-status-xp-v1";
 
 function createProgressionStore(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS user_progression (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, xp INTEGER NOT NULL DEFAULT 0, backfilled_at TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
@@ -25,7 +26,6 @@ function createProgressionStore(db) {
     if (!amountCache) amountCache = new Map(configRows.all().map(row => [row.event, row.amount]));
     return amountCache;
   }
-  const eventInsert = db.prepare('INSERT OR IGNORE INTO progression_events(user_id,event,ref,amount) VALUES (?,?,?,?)');
   const addXp = db.prepare('UPDATE user_progression SET xp=xp+?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?');
   const recentRows = db.prepare('SELECT event, ref, amount, created_at AS createdAt FROM progression_events WHERE user_id=? ORDER BY id DESC LIMIT ?');
   let splitCrewXp;
@@ -35,7 +35,7 @@ function createProgressionStore(db) {
       return { level, title: progressForXp(xpForLevel(level)).title, previousTitle: progressForXp(xpForLevel(level - 1)).title };
     });
   }
-  const crewEventInsert = db.prepare(`
+  const eventInsert = db.prepare(`
     INSERT OR IGNORE INTO progression_events(user_id,event,ref,amount,created_at)
     VALUES (?,?,?,?,COALESCE(?,CURRENT_TIMESTAMP))
   `);
@@ -44,23 +44,23 @@ function createProgressionStore(db) {
     return splitCrewXp(userId, amount, when).flatMap(share => {
       ensure.run(share.userId);
       const before = progressForXp(getXp.get(share.userId).xp);
-      if (!crewEventInsert.run(share.userId, CREW_SHARED_EVENT, ref, share.amount, when).changes) return [];
+      if (!eventInsert.run(share.userId, CREW_SHARED_EVENT, ref, share.amount, when).changes) return [];
       addXp.run(share.amount, share.userId);
       const progress = progressForXp(getXp.get(share.userId).xp);
       return [{ ...share, event: CREW_SHARED_EVENT, ref, levels: levelsBetween(before, progress) }];
     });
   }
-  const txAward = db.transaction((userId, event, ref, { share = true } = {}) => {
+  const txAward = db.transaction((userId, event, ref, { share = true, createdAt = null } = {}) => {
     if (!XP_EVENTS[event]) throw new Error("Unknown progression event.");
     ensure.run(userId);
     const before = progressForXp(getXp.get(userId).xp);
     const amount = Number(configuredAmounts().get(event) ?? XP_EVENTS[event].amount);
-    const result = eventInsert.run(userId, event, String(ref), amount);
+    const result = eventInsert.run(userId, event, String(ref), amount, createdAt);
     if (result.changes) addXp.run(amount, userId);
     const progress = progressForXp(getXp.get(userId).xp);
     const awarded = Boolean(result.changes);
     const crewShares = awarded && share && isShareable(event, amount) && splitCrewXp
-      ? grantCrewShares(result.lastInsertRowid, userId, amount) : [];
+      ? grantCrewShares(result.lastInsertRowid, userId, amount, createdAt) : [];
     return { awarded, amount, progress, levels: awarded ? levelsBetween(before, progress) : [], crewShares };
   });
   function enableCrewSharing() {
@@ -90,6 +90,35 @@ function createProgressionStore(db) {
     db.prepare("INSERT INTO runtime_settings(key,value) VALUES(?,?)").run(CREW_BACKFILL, "1");
     return [...updates].map(([userId, awards]) => ({ userId, awards, progress: info(userId) }));
   });
+  const txBackfillPlayStatusXp = db.transaction(() => {
+    if (db.prepare('SELECT 1 FROM runtime_settings WHERE key=?').get(PLAY_STATUS_BACKFILL)) return [];
+    const history = db.prepare(`
+      SELECT a.user_id AS userId, g.id AS gameId,
+        json_extract(a.data_json, '$.playStatus') AS playStatus, MIN(a.created_at) AS createdAt
+      FROM activity_events AS a
+      JOIN games AS g ON g.id=CAST(substr(a.event_ref, 6) AS INTEGER)
+        AND a.event_ref GLOB ('game:' || g.id || ':?*')
+      WHERE a.type='game_status' AND a.user_id IS NOT NULL AND json_valid(a.data_json)
+      GROUP BY a.user_id, g.id, playStatus
+      ORDER BY createdAt, userId, gameId, playStatus
+    `).all();
+
+    const updates = new Map();
+    function addAward(userId, award) {
+      if (!updates.has(userId)) updates.set(userId, []);
+      updates.get(userId).push(award);
+    }
+    for (const { userId, gameId, playStatus, createdAt } of history) {
+      const event = PLAY_STATUS_XP_EVENTS.get(playStatus);
+      if (!event) continue;
+      const result = txAward(userId, event, gameId, { createdAt });
+      if (!result.awarded) continue;
+      addAward(userId, { event, ref: gameId, amount: result.amount, levels: result.levels });
+      for (const { userId: peerId, ...share } of result.crewShares) addAward(peerId, share);
+    }
+    db.prepare('INSERT INTO runtime_settings(key,value) VALUES (?,CURRENT_TIMESTAMP)').run(PLAY_STATUS_BACKFILL);
+    return [...updates].map(([userId, awards]) => ({ userId, awards, progress: info(userId) }));
+  });
   function info(userId) {
     ensure.run(userId);
     return { ...progressForXp(getXp.get(userId).xp), recent: recentRows.all(userId, 8).map(row => ({
@@ -100,6 +129,7 @@ function createProgressionStore(db) {
   function setConfig(values = {}) { const update = db.prepare('UPDATE progression_config SET amount=?, updated_at=CURRENT_TIMESTAMP WHERE event=?'); for (const [event, amount] of Object.entries(values)) if (XP_EVENTS[event]) { const clean = Math.max(0, Math.min(100000, Math.round(Number(amount)))); if (!Number.isFinite(clean)) throw new Error(`Invalid XP amount for ${event}.`); update.run(clean, event); } amountCache = null; return config(); }
   return {
     award: txAward, info, config, setConfig, enableCrewSharing, backfillCrewXp: txBackfillCrewXp.immediate,
+    backfillPlayStatusXp: txBackfillPlayStatusXp.immediate,
     isBackfilled: userId => { ensure.run(userId); return Boolean(isBackfilled.get(userId).backfilled_at); },
     markBackfilled: userId => { ensure.run(userId); markBackfilled.run(userId); },
     hasMigration: (userId, migration) => Boolean(hasMigration.get(userId, migration)),

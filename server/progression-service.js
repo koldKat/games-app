@@ -1,6 +1,7 @@
 'use strict';
 
 const { hasPegiMetadata, hasHltbMetadata, hasDurableCover, normalizeKatalogText } = require('./katalog-policy');
+const { PLAY_STATUS_XP_EVENTS } = require('./progression-policy');
 const { CREW_SHARES } = require('./crew-xp');
 const { mediaFormatsForGame } = require('./media-format-policy');
 
@@ -98,8 +99,10 @@ function createProgressionService({ store, data }) {
     if (Number(game.favorite)) give('favourite_added', game.id);
     if (personalGame && game.ownership === 'wanted') give('wishlisted', game.id);
     if (personalGame && previous?.ownership === 'wanted' && game.ownership === 'owned') give('wishlist_fulfilled', game.id);
-    if (game.playStatus === 'playing') give('playing_started', game.id);
-    if (game.playStatus === 'completed') give('game_completed', game.id);
+    const statusEvent = PLAY_STATUS_XP_EVENTS.get(game.playStatus);
+    const changedStatus = previous && previous.playStatus !== 'hidden' && previous.playStatus !== game.playStatus;
+    const createdInProgress = created && (game.playStatus === 'playing' || game.playStatus === 'completed');
+    if (statusEvent && (changedStatus || createdInProgress)) give(statusEvent, game.id);
     if (katalogContribution) give('catalogue_contribution', game.id);
     if (personalGame) {
       if (platformKey(game.platform)) give('platform_first', platformKey(game.platform));

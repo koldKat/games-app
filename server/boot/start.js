@@ -60,6 +60,9 @@ function startServer() {
     backup.start();
     setImmediate(() => {
       try {
+        for (const result of db.progression.backfillPlayStatusXp()) publishProgression(result.userId, result, { compact: true });
+      } catch (error) { console.error('[progression] play status backfill failed:', error.message); }
+      try {
         for (const result of crewXpBackfill) publishProgression(result.userId, result, { compact: true });
         for (const result of progression.backfillCollectionAchievementsForAll()) publishProgression(result.userId, result);
         let crewSignalChanged = false;
