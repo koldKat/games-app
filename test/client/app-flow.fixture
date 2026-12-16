@@ -354,9 +354,15 @@ try {
   activityPayload.entries.sort((a,b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
   const feedHost=document.createElement('div');feedHost.dataset.activityFeed='';feedHost.dataset.activityLayout='newspaper';feedHost.dataset.activityLimit='all';feedHost.dataset.activityGrouped='true';document.body.append(feedHost);
   await activityFeed.load({force:true});
-  if(mode!=='mobile'){
-    check(feedHost.querySelector('.activity-newspaper-announcements')?.textContent.includes('Latest fixture'),'Latest announcement is featured despite its older date');
-    check(!feedHost.querySelector('.activity-newspaper-announcements')?.textContent.includes('Earlier fixture'),'Earlier announcement leaves featured area');
+  const featuredArea = feedHost.querySelector('.activity-newspaper-announcements');
+  check(featuredArea?.textContent.includes('Latest fixture'),'Latest announcement is featured despite its older date');
+  check(!featuredArea.querySelector('.activity-day'),'Featured announcement is outside the dated feed');
+  check(!featuredArea.textContent.includes('Earlier fixture'),'Earlier announcement leaves featured area');
+  if(mode==='mobile'){
+    const mobileDays=[...feedHost.querySelectorAll('.activity-day')];
+    check(mobileDays[0].querySelector('h3').textContent==='Today','Featured announcement date does not pull Yesterday above Today');
+    check(mobileDays[1].querySelector('h3').textContent==='Yesterday' && mobileDays[1].textContent.includes('Fixture Game 25'),'Yesterday’s activity stays with its own day');
+  }else{
     check(feedHost.querySelector('.activity-column--katalog')?.textContent.includes('Earlier fixture'),'Earlier announcement moves to Updates');
   }
   const announcementFrames = [...feedHost.querySelectorAll('fieldset.activity-announcement-frame')];
@@ -451,7 +457,7 @@ try {
   rollover();
   if(mode!=='mobile')check(feedHost.querySelector('.activity-newspaper-announcements')?.textContent.includes('Latest fixture'),'Latest announcement stays featured across midnight');
   window.Date=RealDate;window.setTimeout=realSetTimeout;
-  activityPayload.entries[0].featured=false;
+  activityPayload.entries.find(entry=>entry.featured).featured=false;
   activityPayload.entries.unshift({id:3,type:'announcement',title:'Replacement fixture',body:'Replacement',featured:true,createdAt:stamp(today)});
   activitySources.at(-1).dispatchEvent(new Event('activity-changed'));
   await waitFor(()=>feedHost.textContent.includes('Replacement fixture'),'New announcement arrives through SSE');
@@ -461,7 +467,7 @@ try {
     check(feedHost.querySelector('.activity-column--katalog')?.textContent.includes('Latest fixture'),'Replaced announcement moves into Updates');
   }
   check(feedHost.querySelector('.activity-entry--announcement')?.textContent.includes('Replacement fixture'),'Latest announcement leads desktop and mobile feeds');
-  activityPayload.entries[0].featured=false;
+  activityPayload.entries.find(entry=>entry.featured).featured=false;
   activityPayload.entries.unshift({id:4,type:'announcement',title:'Reconnect fixture',body:'Missed while offline',featured:true,createdAt:stamp(today)});
   activitySources.at(-1).dispatchEvent(new Event('open'));
   await waitFor(()=>feedHost.textContent.includes('Reconnect fixture'),'Signal catches up after its SSE connection reopens');

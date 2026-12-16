@@ -185,11 +185,7 @@ function laneMarkup(entries, lane, heading, description) {
   </section>`;
 }
 function newspaperCards(entries) {
-  const announcements = entries.filter(entry => activityLane(entry) === 'announcement');
-  const announcementMarkup = announcements.length
-    ? `<div class="activity-newspaper-announcements">${groupedCards(announcements, 'activity-announcement')}</div>`
-    : '';
-  return `${announcementMarkup}<div class="activity-newspaper">
+  return `<div class="activity-newspaper">
     ${laneMarkup(entries, 'katalog', 'KAT·A·LOG // UPDATES', 'Games and news from the shared index.')}
     ${laneMarkup(entries, 'collector', 'COLLECTORS // SIGNAL', 'New curators, crews, levels, ratings, and play updates.')}
   </div>`;
@@ -227,16 +223,19 @@ export function createActivityFeed() {
     for (const host of targets) {
       const expandedKeys = new Set([...host.querySelectorAll('[data-activity-group-key][aria-expanded="true"]')].map(toggle => toggle.dataset.activityGroupKey));
       const limit = host.dataset.activityLimit === 'all' ? entries.length : Math.max(1, Number(host.dataset.activityLimit) || 3);
-      const featured=entries.filter(entry=>activityLane(entry)==='announcement');
-      const visible=[...featured,...entries.filter(entry=>activityLane(entry)!=='announcement').slice(0,limit)];
+      const featured = entries.filter(entry => activityLane(entry) === 'announcement');
+      const visible = entries.filter(entry => activityLane(entry) !== 'announcement').slice(0, limit);
       const pinnedMarkup = pinned ? pinnedCard(pinned) : '';
+      const featuredMarkup = featured.length
+        ? `<div class="activity-newspaper-announcements">${featured.map(card).join('')}</div>`
+        : '';
       const desktopNewspaper = host.dataset.activityLayout === 'newspaper' && !mobileLayout.matches;
       const entriesMarkup = desktopNewspaper
         ? newspaperCards(visible)
         : visible.length
           ? (host.dataset.activityGrouped === 'true' ? groupedCards(visible, host.dataset.activityLayout === 'newspaper' ? 'activity-mobile' : 'activity') : visible.map(card).join(''))
           : '';
-      host.innerHTML = pinnedMarkup || entriesMarkup ? `${pinnedMarkup}${entriesMarkup}` : '<p class="activity-feed-empty">Quiet channel. New signal soon.</p>';
+      host.innerHTML = pinnedMarkup + featuredMarkup + entriesMarkup || '<p class="activity-feed-empty">Quiet channel. New signal soon.</p>';
       for (const groupKey of expandedKeys) setGroupExpanded(host, groupKey, true);
       host.dataset.activityLoaded = 'true'; bindInteractions(host);
     }
