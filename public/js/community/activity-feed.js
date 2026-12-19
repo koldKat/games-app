@@ -82,7 +82,7 @@ function phrase(entry) {
       const suffix = after && ` ${actionText(status, after.trim())}`;
       return `${user} ${actionText(status, before.trim())} ${game}${platform}${suffix}`;
     }
-    return `${user} contributed ${game}${platform} to the Kat·a·log.`;
+    return `${user} contributed ${game}${platform}`;
   }
   const template = escapeHtml(entry.template || '');
   const themed = ['join', 'crew_join', 'level_up'].includes(entry.type);
