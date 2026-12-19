@@ -617,6 +617,9 @@ input[type="checkbox"]:focus-visible {
   gap:10px;
   margin-left:auto;
 }
+.filter-foot-actions .text-button {
+  font-size: 12px;
+}
 .random-button {
   padding:2px 6px;
   border:0;
