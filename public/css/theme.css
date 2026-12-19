@@ -1223,8 +1223,11 @@ dialog::backdrop {
   width:300px;
   min-width:300px;
   display:grid;
+  height:36px;
+  grid-template-rows:1fr 7px 1fr;
+  align-items:center;
   gap:2px;
-  padding:1px 4px;
+  padding:0 4px;
   color:#92aaa4
 }
 .header-progression>div {
