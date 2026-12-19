@@ -17,7 +17,7 @@ export function mediaFormatLabel(game, labels = {}) {
 }
 
 export function setMediaFormatInputs(game, physicalInput, digitalInput) {
-  const formats = game ? mediaFormats(game) : ['physical'];
+  const formats = game ? mediaFormats(game) : ['digital'];
   physicalInput.checked = formats.includes('physical');
   digitalInput.checked = formats.includes('digital');
 }
