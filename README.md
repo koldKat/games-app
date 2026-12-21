@@ -2,14 +2,16 @@
 
 Game Kat·a·log is a responsive, private-library-first game tracker with a shared public release index and community layer. It uses a lightweight stack: plain Node.js, `better-sqlite3`, server-rendered public pages, and dependency-free browser JavaScript.
 
-Track owned and wishlisted games across consoles, handhelds, computers, storefronts, mobile, arcade, VR, streaming services, and custom platforms. Personal collection data stays account-scoped while sufficiently enriched factual release data can contribute to the public Kat·a·log.
+Track owned and wishlisted games across consoles, handhelds, computers, storefronts, mobile, arcade, VR, streaming services, and custom platforms. Manage a personal collection or share an editable library with your crew, and contribute verified factual release data to the public Kat·a·log.
+
+[Open GameKat](https://gamekat.net) · [Collector guide](docs/user-guide.md)
 
 ## Features
 
 ### Private libraries
 
 - Separate SQLite-backed libraries for every account, with settings synchronized across devices.
-- Independent physical and digital ownership on each game, including both formats on one record, plus wishlists.
+- Independent physical and digital ownership on each game, including both formats on one record, plus wishlists. New entries default to digital.
 - Backlog, playing, completed, paused, and abandoned play states, plus a recoverable hidden-library state.
 - Half-star ratings, favorites, notes, cartridge numbers, publisher, release year, descriptions, PEGI metadata, IGDB genres, themes, user and critic ratings, cover art, and HowLongToBeat estimates.
 - Grid and compact views, accent-insensitive live search across titles, publishers, notes, descriptions, genres, and themes, composable filters, and 27 sorting modes.
@@ -17,6 +19,12 @@ Track owned and wishlisted games across consoles, handhelds, computers, storefro
 - Ten-row desktop pagination for both private and public collections.
 - Copies sharing one canonical game identity are grouped into one card when no platform filter is active. IGDB-backed identities survive title and edition-name differences; records without IGDB data retain a normalized-title fallback. Platform chips select the exact private copy being viewed, rated, or edited, while a platform filter separates the releases again.
 - Clicking a private card opens its read-only details. Editing remains an explicit action.
+
+### Crew collections
+
+- Create or accept an invitation to one crew, and share an editable collection. The shared games appear in My Kat·a·log while you belong to the crew. Empty crews are removed automatically.
+- Each member retains ownership of the games they contribute. Other members can browse and edit shared details, while personal ratings, play status, and related filters remain individual to each member.
+- Joining a crew earns XP once per crew. Members keep the XP earned from their own eligible activities, and an equivalent amount is divided equally between the other members, including fractional shares.
 
 ### Adding and enriching games
 
@@ -41,7 +49,7 @@ The signed-in app has four top-level views with one shared header and cover fan:
 - **Kat·a·log Signal** for public-safe community activity.
 - **Kat·a·log Forum** for public discussions.
 
-Navigation swaps only the content below the header. The account control, collector progress, view buttons, and `+Game` action remain mounted. Direct refreshes on public views restore the requested section without briefly exposing the login screen.
+Navigation swaps only the content below the header. The account control, collector progress, view buttons, and `+Game` action remain mounted. Signal is the signed-in home view. Direct refreshes restore the requested section without briefly exposing the login screen.
 
 ### Collector progression
 
@@ -67,8 +75,8 @@ The shared entry contains factual release metadata only. It never includes the c
 ### Signal and public profiles
 
 - Signal is public at `/signal`, grouped by local day, limited to the last 30 days, and updated live.
-- Public-safe events include new accounts, level-ups, public game contributions, and administrator announcements. Private library activity never appears.
-- Larger same-day contribution groups collapse into one compact expandable entry.
+- Public-safe events include new accounts, crew joins, level-ups, contributions, visible game ratings and play-status changes, and administrator announcements. Wishlists, personal notes, hidden games and other private library details stay private.
+- Larger same-day contribution, rating and play-status groups collapse into compact expandable entries. The latest announcement remains above the feed until replaced.
 - Accounts can hide all of their Signal activity, including existing events.
 - Public collector profiles are opt-in and contain only aggregate collection information.
 - Administrators can draft, publish, unpublish, delete, and pin Signal announcements.
@@ -94,7 +102,7 @@ The public Stats for Nerds panel provides an anonymous aggregate view of the col
 - Accounts can change username, email, password, avatar, public-profile visibility, and Signal visibility.
 - Password-reset links are one-time, expire after an hour, and revoke all existing sessions after use.
 - The browser stores no authentication or account preferences in local storage or session storage.
-- A configured owner account is protected from admin deletion, locking, and renaming. No username is hardcoded in the application.
+- The owner and designated protected accounts are safeguarded against administrative deletion, locking and renaming.
 - The public surface uses restrictive CSP, content-type, referrer, framing, and permissions headers.
 - The SQLite database and its database-only ZIP backups are restricted to the server account with mode `0600`; provider tokens and account records are never returned by status APIs.
 
@@ -136,7 +144,7 @@ The current arbitrary release string lives in `VERSION`. It can be edited throug
 
 ## Localhost admin
 
-Open `http://127.0.0.1:3005/admin/` on the server itself. The panel deliberately rejects LAN and reverse-proxied public clients.
+Open `http://127.0.0.1:3005/admin/` on the server itself. The panel accepts direct localhost connections. Public requests receive a not-found page.
 
 The terminal-style admin provides:
 
@@ -154,7 +162,7 @@ The terminal-style admin provides:
 
 ## Backups and durable files
 
-The server creates a compressed SQLite backup at startup and then on once daily. Archives are retained for 30 days in the Git-ignored `backups/` directory.
+The server creates a compressed SQLite backup at startup when needed and then once daily. Archives are retained for 30 days in the Git-ignored `backups/` directory.
 
 Backups intentionally contain the database only. Durable cover binaries in `public/covers/` and avatars in `public/avatars/` must be handled separately if the host itself is being backed up.
 
