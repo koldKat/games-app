@@ -2,7 +2,7 @@
 
 const { db, crews } = require('./db');
 const { roleBadges } = require('./auth');
-const { progressForXp } = require('./progression-policy');
+const { progressForXp, registeredLevelCap } = require('./progression-policy');
 
 const profileAccount = db.prepare(`SELECT u.id, u.username, u.avatar_path AS avatarPath, u.created_at AS createdAt, u.is_sidekick AS sidekick,
     COALESCE(up.xp, 0) AS xp
@@ -27,7 +27,7 @@ const ownedPlatforms = db.prepare(`SELECT platform, COUNT(*) AS count FROM ${cre
 function get(username) {
   const account = profileAccount.get(String(username || '').trim());
   if (!account) return null;
-  const progress = progressForXp(account.xp);
+  const progress = progressForXp(account.xp, registeredLevelCap(db));
   const stats = collectionStats.get({userId:account.id});
   return {
     username: account.username,

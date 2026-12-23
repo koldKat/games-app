@@ -58,19 +58,22 @@ const TITLES = Object.freeze([
   'Vault Guardian', 'Master Curator', 'Neon Librarian', 'Kat·a·log Legend', 'The Archivist', 'Eternal Collector',
 ]);
 
-function computeLevel(xp) { return Math.min(100, Math.floor((-1 + Math.sqrt(1 + (8 * Math.max(0, Number(xp) || 0)) / 1000)) / 2)); }
-function xpForLevel(level) { const value = Math.max(0, Math.min(100, Math.floor(Number(level) || 0))); return 1000 * value * (value + 1) / 2; }
+function levelCapForUserCount(count) { return Math.max(100, Math.floor(Number(count) || 0)); }
+function registeredLevelCap(db) { return levelCapForUserCount(db.prepare('SELECT COUNT(*) AS count FROM users').get().count); }
+function computeLevel(xp, levelCap = 100) { return Math.min(levelCapForUserCount(levelCap), Math.floor((-1 + Math.sqrt(1 + (8 * Math.max(0, Number(xp) || 0)) / 1000)) / 2)); }
+function xpForLevel(level) { const value = Math.max(0, Math.floor(Number(level) || 0)); return 1000 * value * (value + 1) / 2; }
 function titleForLevel(level) { const clean = Math.max(0, Math.floor(Number(level) || 0)); return TITLES[Math.min(TITLES.length - 1, clean ? Math.floor(clean / 5) + 1 : 0)]; }
-function progressForXp(xp) {
+function progressForXp(xp, levelCap = 100) {
+  levelCap = levelCapForUserCount(levelCap);
   const raw = Math.max(0, Number(xp) || 0);
   const whole = Math.round(raw);
   // Ignore binary floating-point residue near a whole XP threshold.
   const total = Math.abs(raw - whole) < 1e-7 ? whole : raw;
-  const level = computeLevel(total);
+  const level = computeLevel(total, levelCap);
   const current = xpForLevel(level);
-  const next = level >= 100 ? current : xpForLevel(level + 1);
-  return { xp: total, level, title: titleForLevel(level), currentLevelXp: current, nextLevelXp: next,
+  const next = level >= levelCap ? current : xpForLevel(level + 1);
+  return { xp: total, level, levelCap, title: titleForLevel(level), currentLevelXp: current, nextLevelXp: next,
     progress: next === current ? 100 : Math.round(((total - current) / (next - current)) * 100) };
 }
 
-module.exports = { XP_EVENTS, PLAY_STATUS_XP_EVENTS, TITLES, computeLevel, xpForLevel, titleForLevel, progressForXp };
+module.exports = { XP_EVENTS, PLAY_STATUS_XP_EVENTS, TITLES, levelCapForUserCount, registeredLevelCap, computeLevel, xpForLevel, titleForLevel, progressForXp };

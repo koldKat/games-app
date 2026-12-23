@@ -8,11 +8,11 @@ function formatBody(value) { return escapeHtml(value).replace(/\n/g, '<br>'); }
 function timestamp(value) { return String(value || '').replace(' ', 'T') + 'Z'; }
 function when(value) { return value ? new Intl.DateTimeFormat(UI_LOCALE, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(timestamp(value))) : ''; }
 function author(item) { return `<span class="forum-author">${escapeHtml(item.username)}${roleBadgesMarkup(item.badges)}</span>`; }
-function level(xp) { return Math.min(100, Math.floor((-1 + Math.sqrt(1 + (8 * Math.max(0, Number(xp) || 0)) / 1000)) / 2)); }
-function authorPanel(item) {
+const { computeLevel } = require('./progression-policy');
+function authorPanel(item, levelCap) {
   const name = escapeHtml(item.username || 'Deleted account'); const initial = escapeHtml(String(item.username || '?').slice(0, 1).toLocaleUpperCase());
   const portrait = item.avatarUrl ? `<img src="${escapeHtml(item.avatarUrl)}" alt="" loading="lazy">` : `<span class="forum-user-initial">${initial}</span>`;
-  return `<aside class="forum-user-card">${portrait}<b>${name}${roleBadgesMarkup(item.badges)}</b><small>LV ${level(item.xp)}</small></aside>`;
+  return `<aside class="forum-user-card">${portrait}<b>${name}${roleBadgesMarkup(item.badges)}</b><small>LV ${computeLevel(item.xp, levelCap)}</small></aside>`;
 }
 function threadRow(item) {
   const tags = `${item.pinned ? '<span>PINNED</span>' : ''}${item.locked ? '<span>LOCKED</span>' : ''}`;
@@ -95,7 +95,7 @@ function renderCategory({ category, threads, categories, user, progress, coverUr
   ].join('');
   return shell({ title: `${category.name} forum // Game Kat·a·log`, description, canonical: `${SITE_URL}/forum/c/${encodeURIComponent(category.slug)}`, user, progress, coverUrls, content: forumMain(content) });
 }
-function postCard(item, isOpening = false, currentUserId = 0) {
+function postCard(item, isOpening = false, currentUserId = 0, levelCap = 100) {
   const own = Number(item.userId) === Number(currentUserId);
   const actions = own && !item.deleted
     ? `<footer><button type="button" data-forum-edit-post="${item.id}">Edit</button><button type="button" data-forum-delete-post="${item.id}">Delete</button></footer>`
@@ -106,10 +106,10 @@ function postCard(item, isOpening = false, currentUserId = 0) {
     <div class="forum-post-body" data-forum-body>${item.deleted ? 'This reply was deleted.' : formatBody(item.body)}</div>
     ${actions}
   </article>
-  ${authorPanel(item)}
+  ${authorPanel(item, levelCap)}
 </div>`;
 }
-function openingPost(thread, currentUserId) {
+function openingPost(thread, currentUserId, levelCap) {
   const own = Number(thread.userId) === Number(currentUserId);
   const state = `${thread.pinned ? '<span class="forum-state">PINNED</span>' : ''}${thread.locked ? '<span class="forum-state">LOCKED</span>' : ''}`;
   const actions = own ? `<footer><button type="button" data-forum-edit-thread="${thread.id}">Edit thread</button><button type="button" data-forum-delete-thread="${thread.id}">Delete thread</button></footer>` : '';
@@ -119,7 +119,7 @@ function openingPost(thread, currentUserId) {
     <div class="forum-post-body" data-forum-body>${formatBody(thread.body)}</div>
     ${actions}
   </article>
-  ${authorPanel(thread)}
+  ${authorPanel(thread, levelCap)}
 </div>`;
 }
 function replyComposer(user, locked) {
@@ -131,13 +131,13 @@ function replyComposer(user, locked) {
   <button type="submit">Post reply</button>
 </form>`;
 }
-function renderThread({ data, user, progress, coverUrls = [] }) {
+function renderThread({ data, user, progress, levelCap = 100, coverUrls = [] }) {
   const { thread, posts } = data;
   const description = `${thread.title} // a Game Kat·a·log forum discussion.`;
   const content = [
     hero(coverUrls, thread.title, `${thread.replyCount} ${thread.replyCount === 1 ? 'reply' : 'replies'} in ${thread.categoryName}`, 'FORUM // THREAD'),
     crumbs(['<a href="/forum">Forum</a>', `<a href="/forum/c/${encodeURIComponent(thread.categorySlug)}">${escapeHtml(thread.categoryName)}</a>`, `<b>${escapeHtml(thread.title)}</b>`]),
-    `<section class="forum-thread-view">${openingPost(thread, user?.id)}<div class="forum-replies">${posts.map(post => postCard(post, false, user?.id)).join('')}</div>${replyComposer(user, thread.locked)}</section>`,
+    `<section class="forum-thread-view">${openingPost(thread, user?.id, levelCap)}<div class="forum-replies">${posts.map(post => postCard(post, false, user?.id, levelCap)).join('')}</div>${replyComposer(user, thread.locked)}</section>`,
   ].join('');
   return shell({ title: `${thread.title} // Game Kat·a·log Forum`, description, canonical: `${SITE_URL}/forum/thread/${thread.id}`, user, progress, coverUrls, type: 'DiscussionForumPosting',
     content: forumMain(content, ` data-forum-thread-id="${thread.id}"`) });

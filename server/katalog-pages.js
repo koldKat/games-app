@@ -32,7 +32,7 @@ function avatarMarkup(user) {
 function headerProgression(progress) {
   if (!progress) return '';
   const remaining = Math.max(0, Number(progress.nextLevelXp || 0) - Number(progress.xp || 0));
-  const next = Number(progress.level) >= 100 ? 'Maximum level reached' : `${remaining.toLocaleString(UI_LOCALE)} XP to LV ${Number(progress.level) + 1}`;
+  const next = Number(progress.level) >= Number(progress.levelCap ?? 100) ? 'Maximum level reached' : `${remaining.toLocaleString(UI_LOCALE)} XP to LV ${Number(progress.level) + 1}`;
   const percent = Math.max(0, Math.min(100, Number(progress.progress) || 0));
   const level = escapeHtml(progress.level);
   const title = escapeHtml(progress.title);

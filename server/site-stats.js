@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { XP_EVENTS, computeLevel, titleForLevel } = require('./progression-policy');
+const { XP_EVENTS, computeLevel, levelCapForUserCount, titleForLevel } = require('./progression-policy');
 const { CPU_RELEASE_DATES } = require('./hardware-policy');
 const { getResourceAverages } = require('./resource-metrics');
 const RUNTIME_POLICY = require('./runtime-policy');
@@ -95,7 +95,7 @@ function createSiteStats(database, { now = () => Date.now(), resourceAverages = 
     const libraryRecords = scalar('SELECT COUNT(*) n FROM games');
     const xpRows = database.prepare('SELECT xp FROM user_progression').all();
     const totalXp = xpRows.reduce((sum, row) => sum + Math.max(0, Number(row.xp) || 0), 0);
-    const levels = xpRows.map(row => computeLevel(row.xp));
+    const levels = xpRows.map(row => computeLevel(row.xp, levelCapForUserCount(users)));
     const appLevelScale = Math.max(1, users * 1_000);
     const appLevel = totalXp > 0 ? Math.floor((-1 + Math.sqrt(1 + (8 * totalXp) / appLevelScale)) / 2) : 0;
     const avgLevel = users ? levels.reduce((sum, level) => sum + level, 0) / users : 0;

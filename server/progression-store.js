@@ -1,6 +1,6 @@
 'use strict';
 
-const { XP_EVENTS, PLAY_STATUS_XP_EVENTS, progressForXp, xpForLevel } = require("./progression-policy");
+const { XP_EVENTS, PLAY_STATUS_XP_EVENTS, progressForXp, registeredLevelCap, titleForLevel } = require("./progression-policy");
 const { CREW_SHARED_EVENT, createCrewXp, isShareable } = require("./crew-xp");
 
 const CREW_BACKFILL = "crew-shared-xp-v1";
@@ -29,10 +29,12 @@ function createProgressionStore(db) {
   const addXp = db.prepare('UPDATE user_progression SET xp=xp+?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?');
   const recentRows = db.prepare('SELECT event, ref, amount, created_at AS createdAt FROM progression_events WHERE user_id=? ORDER BY id DESC LIMIT ?');
   let splitCrewXp;
+  const levelCap = () => registeredLevelCap(db);
+  const accountProgress = xp => progressForXp(xp, levelCap());
   function levelsBetween(before, progress) {
     return Array.from({ length: Math.max(0, progress.level - before.level) }, (_, index) => {
       const level = before.level + index + 1;
-      return { level, title: progressForXp(xpForLevel(level)).title, previousTitle: progressForXp(xpForLevel(level - 1)).title };
+      return { level, title: titleForLevel(level), previousTitle: titleForLevel(level - 1) };
     });
   }
   const eventInsert = db.prepare(`
@@ -43,21 +45,21 @@ function createProgressionStore(db) {
     const ref = `award:${sourceId}`;
     return splitCrewXp(userId, amount, when).flatMap(share => {
       ensure.run(share.userId);
-      const before = progressForXp(getXp.get(share.userId).xp);
+      const before = accountProgress(getXp.get(share.userId).xp);
       if (!eventInsert.run(share.userId, CREW_SHARED_EVENT, ref, share.amount, when).changes) return [];
       addXp.run(share.amount, share.userId);
-      const progress = progressForXp(getXp.get(share.userId).xp);
+      const progress = accountProgress(getXp.get(share.userId).xp);
       return [{ ...share, event: CREW_SHARED_EVENT, ref, levels: levelsBetween(before, progress) }];
     });
   }
   const txAward = db.transaction((userId, event, ref, { share = true, createdAt = null } = {}) => {
     if (!XP_EVENTS[event]) throw new Error("Unknown progression event.");
     ensure.run(userId);
-    const before = progressForXp(getXp.get(userId).xp);
+    const before = accountProgress(getXp.get(userId).xp);
     const amount = Number(configuredAmounts().get(event) ?? XP_EVENTS[event].amount);
     const result = eventInsert.run(userId, event, String(ref), amount, createdAt);
     if (result.changes) addXp.run(amount, userId);
-    const progress = progressForXp(getXp.get(userId).xp);
+    const progress = accountProgress(getXp.get(userId).xp);
     const awarded = Boolean(result.changes);
     const crewShares = awarded && share && isShareable(event, amount) && splitCrewXp
       ? grantCrewShares(result.lastInsertRowid, userId, amount, createdAt) : [];
@@ -121,14 +123,14 @@ function createProgressionStore(db) {
   });
   function info(userId) {
     ensure.run(userId);
-    return { ...progressForXp(getXp.get(userId).xp), recent: recentRows.all(userId, 8).map(row => ({
+    return { ...accountProgress(getXp.get(userId).xp), recent: recentRows.all(userId, 8).map(row => ({
       ...row, label: row.event === CREW_SHARED_EVENT ? "Crew XP" : XP_EVENTS[row.event]?.label || row.event,
     })) };
   }
   function config() { const saved = configuredAmounts(); return Object.entries(XP_EVENTS).map(([event, definition]) => ({ event, label: definition.label, amount: saved.get(event) ?? definition.amount })); }
   function setConfig(values = {}) { const update = db.prepare('UPDATE progression_config SET amount=?, updated_at=CURRENT_TIMESTAMP WHERE event=?'); for (const [event, amount] of Object.entries(values)) if (XP_EVENTS[event]) { const clean = Math.max(0, Math.min(100000, Math.round(Number(amount)))); if (!Number.isFinite(clean)) throw new Error(`Invalid XP amount for ${event}.`); update.run(clean, event); } amountCache = null; return config(); }
   return {
-    award: txAward, info, config, setConfig, enableCrewSharing, backfillCrewXp: txBackfillCrewXp.immediate,
+    award: txAward, info, levelCap, config, setConfig, enableCrewSharing, backfillCrewXp: txBackfillCrewXp.immediate,
     backfillPlayStatusXp: txBackfillPlayStatusXp.immediate,
     isBackfilled: userId => { ensure.run(userId); return Boolean(isBackfilled.get(userId).backfilled_at); },
     markBackfilled: userId => { ensure.run(userId); markBackfilled.run(userId); },

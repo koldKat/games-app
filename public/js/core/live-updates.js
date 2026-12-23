@@ -55,6 +55,7 @@ function connectEventStream() {
     else if (event === 'games-imported') { void refreshAfterLibraryImport(); }
     else if (event === 'version-updated') $('#app-version').textContent = data.version || 'dev';
     else if (event === 'progression-updated') progressionUi.handleEvent(data);
+    else if (event === 'progression-cap-changed') void progressionUi.load();
     else if (event === 'cover-job') { state.coverStatus = mergeLiveJobStatus(state.coverStatus, data.job); renderCoverStatus(); }
     else if (event === 'pegi-job') { state.pegiStatus = mergeLiveJobStatus(state.pegiStatus, data.job); renderPegiBulkStatus(); }
     else if (event === 'hltb-job') { state.hltbStatus = mergeLiveJobStatus(state.hltbStatus, data.job); renderHltbBulkStatus(); }
@@ -62,7 +63,7 @@ function connectEventStream() {
     else if (event === 'steam-import-progress') steamImporter.handleEvent(data);
     else if (event === 'gog-import-progress') gogImporter.handleEvent(data);
     else if (event === 'ping-updated') patchUi.handleEvent(event, data);
-    else if (event === 'stream-reset') { refreshHeroCovers(); loadGames(); loadCoverStatus(); coverProviderSettings.load(); loadPegiStatus(); loadHltbStatus(); loadDescriptionStatus(); }
+    else if (event === 'stream-reset') { void progressionUi.load(); refreshHeroCovers(); loadGames(); loadCoverStatus(); coverProviderSettings.load(); loadPegiStatus(); loadHltbStatus(); loadDescriptionStatus(); }
     else coverProviderSettings.handleEvent(event, data);
   }, onUnauthorized() {
     if (generation !== runtime.sessionGeneration) return;

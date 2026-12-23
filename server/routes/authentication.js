@@ -10,7 +10,9 @@ function createAuthenticationRoutes({
       try {
         const input = await readJson(request);
         if (input.password !== input.passwordConfirm) return sendJson(response, 400, { error: 'Passwords do not match.' });
+        const previousCap = progression.levelCap();
         const user = await auth.register(input.username, input.password, input.email);
+        if (progression.levelCap() !== previousCap) events.publishAll('progression-cap-changed', {});
         userActivity.record(user.id, { force: true });
         const token = auth.createSession(user.id);
         if (activity.recordJoin(user.id)) events.publishPublicActivity();

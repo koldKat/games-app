@@ -139,6 +139,6 @@ function createProgressionService({ store, data }) {
     return { progress, awards };
   }
   function backfill(userId) { if (store.isBackfilled(userId)) return { progress: store.info(userId), awards: [] }; let result = { progress: store.info(userId), awards: [] }; for (const game of data.listGames(userId, {}).filter(game => isPersonalGame(userId, game))) { const next = recordGame(userId, game, { created: true, share: false }); result = { progress: next.progress, awards: [...result.awards, ...next.awards] }; } store.markBackfilled(userId); return result; }
-  return { backfill, backfillCollectionAchievements, backfillCollectionAchievementsForAll, backfillKatalogContributions, info: store.info, recordAvatar, recordCrewJoin, recordForumReply, recordForumReplyReceived, recordForumThread, recordGame, recordImportedGames };
+  return { backfill, backfillCollectionAchievements, backfillCollectionAchievementsForAll, backfillKatalogContributions, info: store.info, levelCap: store.levelCap, recordAvatar, recordCrewJoin, recordForumReply, recordForumReplyReceived, recordForumThread, recordGame, recordImportedGames };
 }
 module.exports = { COLLECTION_ACHIEVEMENTS_BACKFILL, PLATFORM_SPECIALIST_COUNT, createProgressionService, isEnriched };

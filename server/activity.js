@@ -3,7 +3,7 @@
 const { randomUUID } = require('node:crypto');
 const { db } = require('./db');
 const { roleBadges, ownerUsername } = require('./auth');
-const { progressForXp } = require('./progression-policy');
+const { progressForXp, registeredLevelCap } = require('./progression-policy');
 const { STORED_PLAY_STATUS_VALUES, UI_LOCALE } = require('./constants');
 
 const FEED_DAYS = 30;
@@ -203,13 +203,14 @@ function backfillLevelUps() {
   const insert = db.prepare(`INSERT OR IGNORE INTO activity_events(type, user_id, event_ref, template_id, data_json, created_at)
     VALUES ('level_up', ?, ?, ?, ?, ?)`);
   let userId = null; let xp = 0; let recorded = 0;
+  const levelCap = registeredLevelCap(db);
   for (const row of rows) {
     if (row.userId !== userId) { userId = row.userId; xp = 0; }
-    const before = progressForXp(xp); xp += Number(row.amount) || 0;
-    const after = progressForXp(xp);
+    const before = progressForXp(xp, levelCap); xp += Number(row.amount) || 0;
+    const after = progressForXp(xp, levelCap);
     for (let level = before.level + 1; level <= after.level; level++) {
-      const current = progressForXp((level * (level + 1) * 1000) / 2);
-      const previous = progressForXp(((level - 1) * level * 1000) / 2);
+      const current = progressForXp((level * (level + 1) * 1000) / 2, levelCap);
+      const previous = progressForXp(((level - 1) * level * 1000) / 2, levelCap);
       const result = insert.run(row.userId, `level:${level}`, templateFor('level_up'), JSON.stringify({ level, title: current.title, titleGained: current.title !== previous.title }), row.createdAt);
       recorded += result.changes;
     }
@@ -300,8 +301,9 @@ function list(limit = null) {
   ORDER BY createdAt DESC, id DESC${take ? ' LIMIT ?' : ''}`;
   const rows = db.prepare(query).all(`-${FEED_DAYS} days`, ...(take ? [take] : []));
   const badgeOwner = ownerUsername();
+  const levelCap = registeredLevelCap(db);
   return rows.map(row => {
-    const progression = progressForXp(row.userXp);
+    const progression = progressForXp(row.userXp, levelCap);
     return { id: row.id, type: row.type, username: row.username || 'Unknown curator', avatarUrl: row.avatarPath ? `/avatars/${row.avatarPath}` : null,
       publicProfile: Boolean(row.publicProfile), badges: roleBadges(row.username, badgeOwner,row.sidekick),
       userLevel: progression.level, userTitle: progression.title, template: row.template || '', gameTitle: row.gameTitle || '', gameSlug: row.gameSlug || '', gamePlatform: row.gamePlatform || '', gamePegi: row.gamePegi == null ? null : Number(row.gamePegi), coverUrl: row.coverUrl || '', createdAt: row.createdAt, ...parseData(row.dataJson),

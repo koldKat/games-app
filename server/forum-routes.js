@@ -12,7 +12,7 @@ function sendJson(response, status, body) { send(response, status, 'application/
 function pageContext(auth, request, progression, katalog, showcaseCovers) {
   const user = auth.authenticate(request); const progress = user ? progression?.info(user.id) || null : null;
   const coverUrls = showcaseCovers ? showcaseCovers(5, user?.id) : katalog.listPublic({ limit: 5 }).entries.map(entry => entry.coverUrl);
-  return { user, progress, coverUrls };
+  return { user, progress, coverUrls, levelCap: progression?.levelCap?.() ?? 100 };
 }
 function createForumRoutes({ auth, progression, katalog, events, showcaseCovers = null, onProgression = () => {} }) {
   function changed() { events.publishPublicForum(); }

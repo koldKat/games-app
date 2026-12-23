@@ -22,7 +22,7 @@ test('forum stays modular, public to read, account-gated to contribute, and loca
   assert.match(pages, /function threadComposer\(category\)/);
   assert.match(pages, /data-forum-inline-composer/);
   assert.match(pages, /data-forum-new-thread/);
-  assert.match(pages, /function authorPanel\(item\)/);
+  assert.match(pages, /function authorPanel\(item, levelCap\)/);
   assert.match(pages, /forum-user-card/);
   assert.match(data, /user_progression up/);
   assert.match(client, /forum-inline-error/);

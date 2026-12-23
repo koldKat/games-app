@@ -7,7 +7,7 @@ const dbPath = path.join('/tmp', `games-progression-test-${process.pid}.db`);
 process.env.DB_PATH = dbPath;
 const data = require('../server/db');
 const auth = require('../server/auth');
-const { computeLevel, progressForXp, xpForLevel, titleForLevel } = require('../server/progression-policy');
+const { computeLevel, progressForXp, xpForLevel, titleForLevel, levelCapForUserCount } = require('../server/progression-policy');
 const { createProgressionService } = require('../server/progression-service');
 
 test.after(() => { data.db.close(); for (const suffix of ['', '-shm', '-wal']) fs.rmSync(`${dbPath}${suffix}`, { force: true }); });
@@ -16,6 +16,21 @@ test('uses the Gamebooks triangular level curve and collector titles', () => {
   assert.equal(xpForLevel(1), 1000); assert.equal(xpForLevel(2), 3000); assert.equal(xpForLevel(10), 55000);
   assert.equal(computeLevel(2999), 1); assert.equal(computeLevel(3000), 2);
   assert.equal(progressForXp(55000).level, 10); assert.equal(titleForLevel(60), 'Canon Keeper');
+});
+
+test('level cap is at least 100 and scales with registered accounts without truncating XP', () => {
+  assert.equal(levelCapForUserCount(99), 100);
+  assert.equal(levelCapForUserCount(100), 100);
+  assert.equal(levelCapForUserCount(101), 101);
+  const xp = xpForLevel(110);
+  const capped = progressForXp(xp, 101);
+  assert.equal(capped.xp, xp);
+  assert.equal(capped.level, 101);
+  assert.equal(capped.levelCap, 101);
+  assert.equal(capped.nextLevelXp, capped.currentLevelXp);
+  const expanded = progressForXp(xp, 125);
+  assert.equal(expanded.level, 110);
+  assert.equal(expanded.nextLevelXp, xpForLevel(111));
 });
 
 test('awards each account event/ref combination only once', async () => {
