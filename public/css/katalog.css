@@ -168,7 +168,7 @@
 .signal-feed .activity-entry {
   grid-template-columns: minmax(0, 1fr) minmax(28px, max-content);
   gap: 7px;
-  padding: 5px 6px;
+  padding: 2px 5px;
 }
 .signal-feed .activity-entry--catalogue_contribution {
   border-left:2px solid #3f9d87;
@@ -220,7 +220,7 @@
   .signal-feed .activity-entry {
     grid-template-columns: minmax(0, 1fr) minmax(22px, max-content);
     gap: 6px;
-    padding: 5px;
+    padding: 2px 4px;
   }
   .signal-feed .activity-announcement-frame {
     padding: 0 6px 3px;
