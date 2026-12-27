@@ -22,7 +22,8 @@ function createCrewXp(db) {
   return function splitCrewXp(userId, amount, when = null) {
     const recipients = peers.all({ userId, when });
     if (!recipients.length) return [];
-    const share = amount / recipients.length;
+    // A lone teammate gets half. Two or more split one matching award.
+    const share = amount / Math.max(2, recipients.length);
     return recipients.map(recipientId => ({ userId: recipientId, amount: share }));
   };
 }

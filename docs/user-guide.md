@@ -45,6 +45,8 @@ During refresh, a compact **Mounting authenticated library…** screen remains v
 
 Open **Crew** in the header to create a Crew, invite a player by username, or respond to an invitation. Its badge shows the number of pending invitations. You can belong to one Crew at a time. Leave your current Crew before creating or joining another. Choose **Edit name** beside the Crew name if you created it. The Crew closes when the last member leaves. Each Crew shares an editable shelf. Only the player who created a game entry can delete it.
 
+You keep all the XP you earn. Each crewmate gets an equal share of a matching bonus, up to 50% of your award. Earn 100 XP in a two-player Crew and your teammate gets 50 XP. In a five-player Crew, each of your four teammates gets 25 XP.
+
 Your rating, play status, favorites, hidden games, and saved filters stay personal. The stars always show your own rating. A separate average uses all app ratings for public Kat·a·log releases and ratings from the Crew you share with the game’s owner for other games. Shared edits and invitation updates arrive in your open tabs automatically.
 
 ---

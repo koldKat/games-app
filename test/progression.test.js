@@ -176,7 +176,7 @@ test('Crew members earn personal XP without inheriting library achievements or m
   assert.ok(ownerAwards.includes('platform_specialist'));
 });
 
-test('Crew XP matches earned XP once and is split among current members', async () => {
+test('Crew XP caps each peer at half the award and divides it equally among larger crews', async () => {
   const actor = await auth.register('crew_xp_actor', 'crew-test-password');
   const first = await auth.register('crew_xp_first', 'crew-test-password');
   const second = await auth.register('crew_xp_second', 'crew-test-password');
@@ -205,7 +205,11 @@ test('Crew XP matches earned XP once and is split among current members', async 
     assert.equal(store.info(second.id).recent[0].label, 'Crew XP');
     data.crews.leave(second.id, crew);
     const afterLeave = store.award(actor.id, 'forum_reply', 'member-left');
-    assert.deepEqual(afterLeave.crewShares.map(item => [item.userId, item.amount]), [[first.id, 5]]);
+    assert.deepEqual(afterLeave.crewShares.map(item => [item.userId, item.amount]), [[first.id, 2.5]]);
+    assert.equal(afterLeave.progress.xp, 1015);
+    assert.equal(store.info(first.id).xp, 607.5);
+    assert.equal(store.info(first.id).recent[0].amount, 2.5);
+    assert.equal(store.info(second.id).xp, 505);
     join(second, crew);
     const third = await auth.register('crew_xp_third', 'crew-test-password');
     join(third, crew);
@@ -214,9 +218,17 @@ test('Crew XP matches earned XP once and is split among current members', async 
     assert.deepEqual(fractional.crewShares.map(item => item.amount), Array(3).fill(1 / 3));
     store.award(actor.id, 'forum_reply', 'third-2');
     store.award(actor.id, 'forum_reply', 'third-3');
-    assert.equal(store.info(first.id).xp, 611);
+    assert.ok(Math.abs(store.info(first.id).xp - 608.5) < 1e-9);
     assert.equal(store.info(second.id).xp, 506);
     assert.equal(store.info(third.id).xp, 1);
+
+    const fourth = await auth.register('crew_xp_fourth', 'crew-test-password');
+    join(fourth, crew);
+    const quarter = store.award(first.id, 'note_added', 'five-members');
+    assert.equal(quarter.progress.xp, store.info(first.id).xp);
+    assert.ok(Math.abs(quarter.progress.xp - 1608.5) < 1e-9);
+    assert.deepEqual(quarter.crewShares.map(item => [item.userId, item.amount]),
+      [[actor.id, 250], [second.id, 250], [third.id, 250], [fourth.id, 250]]);
   } finally {
     store.setConfig({ note_added: 5, forum_reply: 5 });
   }
@@ -239,11 +251,11 @@ test('Crew XP backfill uses recorded member join times and is idempotent', async
     changeTime.run('2026-11-21 12:00:' + second, owner.id, ref);
   }
   const backfilled = store.backfillCrewXp();
-  assert.equal(backfilled.find(row => row.userId === early.id).progress.xp, 15);
+  assert.equal(backfilled.find(row => row.userId === early.id).progress.xp, 10);
   assert.equal(backfilled.find(row => row.userId === late.id).progress.xp, 5);
   assert.equal(store.info(owner.id).xp, 30);
   assert.deepEqual(store.backfillCrewXp(), []);
-  assert.equal(store.info(early.id).xp, 15);
+  assert.equal(store.info(early.id).xp, 10);
   assert.equal(store.info(late.id).xp, 5);
 });
 
@@ -300,10 +312,10 @@ test('status XP backfill credits confirmed historical transitions and eligible c
 
   const results = store.backfillPlayStatusXp();
   assert.deepEqual(results.map(({ userId, awards }) => [userId, awards.map(({ event, amount }) => [event, amount])]), [
-    [owner.id, [['game_paused', 10]]], [early.id, [['crew_shared_xp', 10]]],
+    [owner.id, [['game_paused', 10]]], [early.id, [['crew_shared_xp', 5]]],
   ]);
   assert.equal(store.info(owner.id).xp, 20);
-  assert.equal(store.info(early.id).xp, 10);
+  assert.equal(store.info(early.id).xp, 5);
   assert.equal(store.info(late.id).xp, 0);
   assert.equal(store.info(owner.id).recent[0].createdAt, '2026-11-02 12:00:00');
   assert.deepEqual(store.backfillPlayStatusXp(), []);

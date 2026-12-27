@@ -24,7 +24,7 @@ Track owned and wishlisted games across consoles, handhelds, computers, storefro
 
 - Create or accept an invitation to one crew, and share an editable collection. The shared games appear in My Kat·a·log while you belong to the crew. Empty crews are removed automatically.
 - Each member retains ownership of the games they contribute. Other members can browse and edit shared details, while personal ratings, play status, and related filters remain individual to each member.
-- Joining a crew earns XP once per crew. Members keep the XP earned from their own eligible activities, and an equivalent amount is divided equally between the other members, including fractional shares.
+- Joining a crew earns XP once per crew. Members keep all their earned XP. Their crewmates divide a matching bonus equally, capped at half the original award per person. Fractional shares count.
 
 ### Adding and enriching games
 
